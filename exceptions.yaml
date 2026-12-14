@@ -17,16 +17,10 @@ providers:
     kinds:
       - kind: LinuxFunctionApp
         idPrefix: /subscriptions/
-        why: Microsoft.Web/sites; external-name is the full ARM resource ID, a bare name breaks every Observe after create
-      - kind: WindowsFunctionApp
+        why: provider-generated in provider-upjet-azure (IdentifierFromProvider); external-name is the full ARM resource ID, a bare name breaks every Observe after create
+      - kind: LinuxWebAppSlot
         idPrefix: /subscriptions/
-        why: Microsoft.Web/sites; external-name is the full ARM resource ID, a bare name breaks every Observe after create
-      - kind: LinuxWebApp
-        idPrefix: /subscriptions/
-        why: Microsoft.Web/sites; external-name is the full ARM resource ID, a bare name breaks every Observe after create
-      - kind: WindowsWebApp
-        idPrefix: /subscriptions/
-        why: Microsoft.Web/sites; external-name is the full ARM resource ID, a bare name breaks every Observe after create
+        why: provider-generated in provider-upjet-azure (IdentifierFromProvider); external-name is the full ARM resource ID, a bare name breaks every Observe after create
       - kind: UserAssignedIdentity
         idPrefix: /subscriptions/
         why: external-name is the full ARM resource ID; a bare name fails Observe with "the number of segments didn't match"

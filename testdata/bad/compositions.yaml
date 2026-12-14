@@ -28,7 +28,7 @@ spec:
           - name: app
             base:
               apiVersion: web.azure.upbound.io/v1beta1
-              kind: LinuxWebApp
+              kind: LinuxFunctionApp
             patches:
               - fromFieldPath: metadata.name
                 toFieldPath: metadata.annotations[crossplane.io/external-name]

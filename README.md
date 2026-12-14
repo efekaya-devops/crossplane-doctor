@@ -12,7 +12,7 @@ Sooner or later a managed resource hangs. `kubectl get managed` shows it `READY 
 
 Fixing these by hand means reading annotations, checking the cloud console, editing annotations and, as a last resort, removing finalizers. Getting that last step wrong leaves an orphaned cloud resource that nobody manages and that keeps costing money.
 
-The structural fix for the second case is to set `crossplane.io/external-name` in the Composition from the same field that sets the name, so it never depends on the provider reading it back. That works for most kinds, but not all: some kinds use a full resource ID as external-name (the Azure `Microsoft.Web/sites` family, for example), and a bare-name pin breaks them. `crossplane-doctor lint` knows the difference.
+The structural fix for the second case is to set `crossplane.io/external-name` in the Composition from the same field that sets the name, so it never depends on the provider reading it back. That works for most kinds, but not all: some kinds use a full resource ID as external-name (the Azure `LinuxFunctionApp` and `LinuxWebAppSlot` kinds, for example), and a bare-name pin breaks them. `crossplane-doctor lint` knows the difference.
 
 ## Install
 
@@ -64,7 +64,7 @@ For each composed resource of a provider listed in [`exceptions.yaml`](exception
 $ crossplane-doctor lint testdata/
 note: pipeline steps using other functions were not checked: function-go-templating (1)
 testdata/bad/compositions.yaml: Composition webapp step "resources" resource "storage" (Account): crossplane.io/external-name is not pinned; a create that is slow to report back can leave it empty, the next reconcile creates again and the resource wedges with external-create-failed. Patch it from the same field that sets the name.
-testdata/bad/compositions.yaml: Composition webapp step "resources" resource "app" (LinuxWebApp): external-name is pinned to a plain field copy but this kind needs a full ID starting with "/subscriptions/" (Microsoft.Web/sites; external-name is the full ARM resource ID, a bare name breaks every Observe after create). Build the ID with CombineFromComposite, or drop the pin.
+testdata/bad/compositions.yaml: Composition webapp step "resources" resource "app" (LinuxFunctionApp): external-name is pinned to a plain field copy but this kind needs a full ID starting with "/subscriptions/" (provider-generated in provider-upjet-azure (IdentifierFromProvider); external-name is the full ARM resource ID, a bare name breaks every Observe after create). Build the ID with CombineFromComposite, or drop the pin.
 testdata/bad/compositions.yaml: Composition legacy-network resource "vnet" (VirtualNetwork): crossplane.io/external-name is not pinned; ...
 testdata/rendered.yaml: db (FlexibleServerDatabase): crossplane.io/external-name is not pinned; ...
 

@@ -18,7 +18,7 @@ func TestLint(t *testing.T) {
 		{"testdata/good", nil, 1},
 		{"testdata/bad", []string{
 			`Composition webapp step "resources" resource "storage" (Account): crossplane.io/external-name is not pinned`,
-			`Composition webapp step "resources" resource "app" (LinuxWebApp): external-name is pinned to a plain field copy`,
+			`Composition webapp step "resources" resource "app" (LinuxFunctionApp): external-name is pinned to a plain field copy`,
 			`Composition legacy-network resource "vnet" (VirtualNetwork): crossplane.io/external-name is not pinned`,
 		}, 0},
 		{"testdata/rendered.yaml", []string{`db (FlexibleServerDatabase): crossplane.io/external-name is not pinned`}, 0},
