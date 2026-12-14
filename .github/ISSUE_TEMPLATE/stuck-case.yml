@@ -1,0 +1,41 @@
+name: Stuck resource it didn't catch or explain well
+description: A stuck managed resource that scan missed or explained badly.
+body:
+  - type: input
+    id: crossplane
+    attributes:
+      label: Crossplane version
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider and version
+      placeholder: provider-upjet-azure v1.x
+    validations:
+      required: true
+  - type: input
+    id: kind
+    attributes:
+      label: Resource kind
+    validations:
+      required: true
+  - type: textarea
+    id: scan
+    attributes:
+      label: crossplane-doctor scan output
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: yaml
+    attributes:
+      label: kubectl get <mr> -o yaml
+      description: Redact account IDs and names before pasting.
+      render: yaml
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true

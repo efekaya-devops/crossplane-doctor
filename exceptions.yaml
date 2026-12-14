@@ -1,0 +1,46 @@
+# Providers whose managed resources `lint` checks for a pinned
+# crossplane.io/external-name, and the kinds in them whose external-name is
+# not a plain name.
+#
+# group:     matches the apiVersion group itself and every subgroup
+#            (azure.upbound.io matches web.azure.upbound.io).
+# kinds:     resources whose external-name is an ID the composition cannot
+#            simply copy from a name field.
+#   idPrefix: set when the external-name is a full resource ID. A pin is then
+#            only accepted when its value or format string starts with this
+#            prefix. Without idPrefix the kind is skipped entirely.
+#
+# To add a provider, append an entry and rebuild, or pass your own file with
+# `crossplane-doctor lint --exceptions my-exceptions.yaml`.
+providers:
+  - group: azure.upbound.io
+    kinds:
+      - kind: LinuxFunctionApp
+        idPrefix: /subscriptions/
+        why: Microsoft.Web/sites; external-name is the full ARM resource ID, a bare name breaks every Observe after create
+      - kind: WindowsFunctionApp
+        idPrefix: /subscriptions/
+        why: Microsoft.Web/sites; external-name is the full ARM resource ID, a bare name breaks every Observe after create
+      - kind: LinuxWebApp
+        idPrefix: /subscriptions/
+        why: Microsoft.Web/sites; external-name is the full ARM resource ID, a bare name breaks every Observe after create
+      - kind: WindowsWebApp
+        idPrefix: /subscriptions/
+        why: Microsoft.Web/sites; external-name is the full ARM resource ID, a bare name breaks every Observe after create
+      - kind: UserAssignedIdentity
+        idPrefix: /subscriptions/
+        why: external-name is the full ARM resource ID; a bare name fails Observe with "the number of segments didn't match"
+      - kind: RoleAssignment
+        why: GUID assigned by Azure
+      - kind: SubnetNetworkSecurityGroupAssociation
+        why: external-name is the subnet's full resource ID
+      - kind: MonitorDiagnosticSetting
+        why: composite "<name>|<target resource ID>"
+      - kind: ResourceGroupPolicyAssignment
+        why: resource ID that embeds the scope
+      - kind: ManagementLock
+        why: resource ID that embeds the scope
+      - kind: Secret
+        why: Key Vault secret; external-name is "<name>/<version>" and the version is only known after create
+      - kind: FlexibleServerConfiguration
+        why: usually pinned from the server's status.id, which a static check cannot see

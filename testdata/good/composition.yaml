@@ -1,0 +1,64 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: functionapp
+spec:
+  compositeTypeRef:
+    apiVersion: platform.example.com/v1alpha1
+    kind: FunctionApp
+  mode: Pipeline
+  pipeline:
+    - step: resources
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        patchSets:
+          - name: name-pin
+            patches:
+              - fromFieldPath: metadata.name
+                toFieldPath: metadata.annotations["crossplane.io/external-name"]
+        resources:
+          - name: group
+            base:
+              apiVersion: azure.upbound.io/v1beta1
+              kind: ResourceGroup
+            patches:
+              - fromFieldPath: metadata.name
+                toFieldPath: metadata.annotations[crossplane.io/external-name]
+                transforms:
+                  - type: string
+                    string: { type: Format, fmt: "rg-%s" }
+          - name: storage
+            base:
+              apiVersion: storage.azure.upbound.io/v1beta1
+              kind: Account
+            patches:
+              - type: PatchSet
+                patchSetName: name-pin
+          - name: app
+            base:
+              apiVersion: web.azure.upbound.io/v1beta1
+              kind: LinuxFunctionApp
+            patches:
+              - type: CombineFromComposite
+                combine:
+                  variables:
+                    - fromFieldPath: spec.subscriptionId
+                    - fromFieldPath: metadata.name
+                    - fromFieldPath: metadata.name
+                  strategy: string
+                  string:
+                    fmt: "/subscriptions/%s/resourceGroups/rg-%s/providers/Microsoft.Web/sites/%s"
+                toFieldPath: metadata.annotations[crossplane.io/external-name]
+          - name: access
+            base:
+              apiVersion: authorization.azure.upbound.io/v1beta1
+              kind: RoleAssignment
+    - step: extras
+      functionRef:
+        name: function-go-templating
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate

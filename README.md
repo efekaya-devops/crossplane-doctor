@@ -1,0 +1,252 @@
+# crossplane-doctor
+
+Finds Crossplane managed resources that are stuck, tells you why, and walks you through getting them unstuck. It also checks your Compositions for the external-name mistakes that get resources stuck in the first place.
+
+## The problem
+
+Sooner or later a managed resource hangs. `kubectl get managed` shows it `READY False` for hours, or you deleted it and it never goes away. The usual causes:
+
+- **A lost create result.** Before a provider calls the cloud API to create something, Crossplane writes the annotation `crossplane.io/external-create-pending`. Afterwards it writes `external-create-succeeded` or `external-create-failed`. If the result never gets recorded (the provider restarted, the write failed), Crossplane can't tell whether the cloud resource exists. To avoid creating a duplicate it stops reconciling that resource, deletes included, with the message `cannot determine creation result - remove the crossplane.io/external-create-pending annotation if it is safe to proceed`.
+- **A lost external-name.** Some cloud resources take a while to create. If the provider can't read the new resource back in time, `crossplane.io/external-name` stays empty. On the next reconcile the provider can't find the resource, tries to create it again, the cloud API says it already exists, and the resource carries `external-create-failed` from then on. It never becomes Ready and can't be deleted cleanly.
+- **A delete the provider can't finish.** The cloud API refuses (something still depends on the resource), credentials are gone, or reconciliation is paused. The object keeps its finalizer and stays in `Terminating`.
+
+Fixing these by hand means reading annotations, checking the cloud console, editing annotations and, as a last resort, removing finalizers. Getting that last step wrong leaves an orphaned cloud resource that nobody manages and that keeps costing money.
+
+The structural fix for the second case is to set `crossplane.io/external-name` in the Composition from the same field that sets the name, so it never depends on the provider reading it back. That works for most kinds, but not all: some kinds use a full resource ID as external-name (the Azure `Microsoft.Web/sites` family, for example), and a bare-name pin breaks them. `crossplane-doctor lint` knows the difference.
+
+## Install
+
+Download a binary from the [releases](https://github.com/efekaya-devops/crossplane-doctor/releases).
+
+Or with Go 1.22 or later:
+
+```sh
+go install github.com/efekaya-devops/crossplane-doctor@latest
+```
+
+Or build from source: `go build -o crossplane-doctor .`
+
+To use it as a kubectl plugin, put a link with the plugin name on your `PATH`:
+
+```sh
+ln -s "$(command -v crossplane-doctor)" /usr/local/bin/kubectl-crossplane_doctor
+kubectl crossplane-doctor scan
+```
+
+`scan` and `fix` use your current kubeconfig context, like kubectl. Pass `--context` to pick another one. `fix` prints the cluster address before it does anything.
+
+## Commands
+
+Exit codes for all three: 0 nothing found, 1 findings, 2 error.
+
+### lint
+
+```sh
+crossplane-doctor lint <dir|file|->
+```
+
+Reads every `.yaml`/`.yml` file under the path (or stdin with `-`) and checks:
+
+- Compositions in pipeline mode, for each step that uses function-patch-and-transform (input kind `Resources`), including patch sets;
+- Compositions in the older Resources mode;
+- rendered managed resources, so you can pipe in `crossplane render` output.
+
+For each composed resource of a provider listed in [`exceptions.yaml`](exceptions.yaml) it reports a missing external-name pin, and for ID-format kinds a pin that doesn't produce a full ID. Example from the test fixtures in this repo:
+
+```text
+$ crossplane-doctor lint testdata/
+note: pipeline steps using other functions were not checked: function-go-templating (1)
+testdata/bad/compositions.yaml: Composition webapp step "resources" resource "storage" (Account): crossplane.io/external-name is not pinned; a create that is slow to report back can leave it empty, the next reconcile creates again and the resource wedges with external-create-failed. Patch it from the same field that sets the name.
+testdata/bad/compositions.yaml: Composition webapp step "resources" resource "app" (LinuxWebApp): external-name is pinned to a plain field copy but this kind needs a full ID starting with "/subscriptions/" (Microsoft.Web/sites; external-name is the full ARM resource ID, a bare name breaks every Observe after create). Build the ID with CombineFromComposite, or drop the pin.
+testdata/bad/compositions.yaml: Composition legacy-network resource "vnet" (VirtualNetwork): crossplane.io/external-name is not pinned; ...
+testdata/rendered.yaml: db (FlexibleServerDatabase): crossplane.io/external-name is not pinned; ...
+
+4 external-name problem(s) found
+```
+
+A pin that passes looks like this:
+
+```yaml
+patches:
+  - fromFieldPath: metadata.name
+    toFieldPath: metadata.annotations[crossplane.io/external-name]
+    transforms:
+      - type: string
+        string: { type: Format, fmt: "rg-%s" }
+```
+
+and for an ID-format kind:
+
+```yaml
+patches:
+  - type: CombineFromComposite
+    combine:
+      variables:
+        - fromFieldPath: spec.subscriptionId
+        - fromFieldPath: spec.resourceGroup
+        - fromFieldPath: metadata.name
+      strategy: string
+      string:
+        fmt: "/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Web/sites/%s"
+    toFieldPath: metadata.annotations[crossplane.io/external-name]
+```
+
+### scan
+
+```sh
+crossplane-doctor scan [--older-than 15m] [--slack-webhook URL]
+```
+
+Read-only. Lists every CRD in the `managed` category (the same set `kubectl get managed` shows), lists their objects in all namespaces and reports:
+
+| Problem | When |
+|---|---|
+| `create-failed` | `external-create-failed` is set, no `external-create-succeeded` after it, and the resource isn't Ready |
+| `create-pending` | `external-create-pending` is set with no result after it, for longer than `--older-than` |
+| `not-ready` / `not-synced` | the Ready or Synced condition has been False for longer than `--older-than` |
+| `no-status` | no conditions at all after `--older-than`: no provider has picked it up |
+| `deleting` | deletion was requested longer than `--older-than` ago |
+| `paused` | it is being deleted while `crossplane.io/paused=true` |
+
+`create-failed` has no age check, because every failed retry writes a new timestamp. A Ready resource that still carries an old `external-create-failed` annotation is not reported; providers never remove it.
+
+Output captured on a k3d cluster with Crossplane 2.5 and provider-nop, where one resource was locked with a pending annotation and then deleted, and another carries `external-create-failed`:
+
+```text
+$ crossplane-doctor scan --older-than 1m
+clusternopresources.nop.crossplane.io/app-storage
+  create-pending  a create started at 2026-12-14T18:38:21Z never recorded a result. Crossplane will not reconcile or delete this resource until the pending annotation is removed.
+  not-ready       Ready=False for 1m: Creating
+  not-synced      Synced=False for 1m: ReconcileError: cannot determine creation result - remove the crossplane.io/external-create-pending annotation if it is safe to proceed
+  deleting        deletion requested 1m ago, still held by finalizers [finalizer.managedresource.crossplane.io]
+  recovery (run `crossplane-doctor fix clusternopresources.nop.crossplane.io/app-storage` for the commands):
+    check        Find the cloud resource in the provider's console or CLI
+    check        If a composition or GitOps tool sets external-name on this object, make sure it sets the same value, or it will undo the next step
+    apply        Point Crossplane at the existing resource, remove the create lock and trigger a reconcile
+    check        Watch it reconcile
+    last-resort  Only after you have confirmed the cloud resource is gone: remove the finalizers so Kubernetes can drop the object
+
+nopresources.nop.crossplane.io/orders-db -n demo
+  create-failed   the last external create failed (2026-12-14T18:38:21Z) and none succeeded after it. If the error says the resource already exists, it was created but its external-name was never recorded.
+  not-ready       Ready=False for 5m: (no reason given)
+  recovery (run `crossplane-doctor fix nopresources.nop.crossplane.io/orders-db -n demo` for the commands):
+    check        Find the cloud resource in the provider's console or CLI
+    check        If a composition or GitOps tool sets external-name on this object, make sure it sets the same value, or it will undo the next step
+    apply        Point Crossplane at the existing resource, remove the create lock and trigger a reconcile
+    check        Watch it reconcile
+
+2 managed resource type(s) checked, 2 stuck resource(s) found
+```
+
+### fix
+
+```sh
+crossplane-doctor fix <kind>/<name> [-n NAMESPACE] [--apply] [--remove-finalizers] [--external-name NAME]
+```
+
+`<kind>` can be the kind, plural or singular, with or without the API group (`clusternopresource`, `ClusterNopResource`, `clusternopresources.nop.crossplane.io`). Without `--apply` it changes nothing and prints the steps with the exact kubectl commands:
+
+```text
+$ crossplane-doctor fix clusternopresource/app-storage
+clusternopresources.nop.crossplane.io/app-storage (cluster https://0.0.0.0:49965)
+  create-pending  a create started at 2026-12-14T18:38:21Z never recorded a result. Crossplane will not reconcile or delete this resource until the pending annotation is removed.
+  ...
+Steps:
+1. [check] Find the cloud resource in the provider's console or CLI. If it exists, external-name must be its name (or ID). If it does not exist, removing the lock lets the provider carry on: create it again, or finish a pending delete.
+2. [check] If a composition or GitOps tool sets external-name on this object, make sure it sets the same value, or it will undo the next step.
+3. [apply] Point Crossplane at the existing resource, remove the create lock and trigger a reconcile.
+     kubectl annotate clusternopresources.nop.crossplane.io/app-storage crossplane.io/external-name=app-storage crossplane.io/external-create-failed- crossplane.io/external-create-pending- crossplane-doctor/unwedged-at=2026-12-14T18:39:50Z --overwrite
+4. [check] Watch it reconcile. If nothing changes within a few minutes, restart the provider pod.
+     kubectl get clusternopresources.nop.crossplane.io/app-storage -w
+5. [last-resort] Only after you have confirmed the cloud resource is gone: remove the finalizers so Kubernetes can drop the object. If the cloud resource still exists it becomes orphaned: nothing manages or deletes it any more and it keeps costing money.
+     kubectl patch clusternopresources.nop.crossplane.io/app-storage --type=merge -p '{"metadata":{"finalizers":[]}}'
+
+Dry run: nothing changed. --apply performs the [apply] steps; add --remove-finalizers for the [last-resort] one.
+```
+
+With `--apply` it performs the `[apply]` steps through the Kubernetes API, the same patches as the printed commands:
+
+```text
+$ crossplane-doctor fix clusternopresource/app-storage --apply --remove-finalizers
+...
+done: kubectl annotate clusternopresources.nop.crossplane.io/app-storage crossplane.io/external-name=app-storage crossplane.io/external-create-failed- crossplane.io/external-create-pending- crossplane-doctor/unwedged-at=2026-12-14T18:39:50Z --overwrite
+skipped: the provider can act again now; give it a few minutes to delete the resource itself, then re-run if it is still stuck
+```
+
+A few seconds later the provider had deleted the resource and removed its own finalizer. The finalizer step was held back on purpose: it only runs when you pass `--remove-finalizers` and the same run didn't just unlock the resource.
+
+`fix` never calls a cloud API. The `[check]` steps are yours to do.
+
+## The recovery steps explained
+
+**Locked by `external-create-failed` or `external-create-pending`.** Look in the cloud console or CLI first.
+
+- If the cloud resource exists, `crossplane.io/external-name` must hold its name (or, for ID-format kinds, its full ID). `fix` takes the current annotation, then `spec.forProvider.name`, then `metadata.name`, which is right for most providers whose external-name is the resource name. Pass `--external-name` when that guess is wrong. For ID-format kinds listed in `exceptions.yaml` it doesn't guess: you have to pass the full ID.
+- If it doesn't exist, removing the lock lets the provider create it, or finish a delete.
+
+The apply step sets external-name, removes both lock annotations and adds `crossplane-doctor/unwedged-at`. That last annotation matters: providers ignore changes to the `external-create-*` annotations, so removing the lock alone doesn't trigger a reconcile, and a locked resource isn't requeued on its own. On the test cluster, removing the pending annotation left the resource sitting there until another annotation changed.
+
+If a Composition sets external-name on the resource, it has to set the same value, or Crossplane puts the wrong one back. If a GitOps tool applies the managed resource directly, pause it or fix the value in Git first.
+
+**Stuck deleting while paused.** `fix` removes `crossplane.io/paused` so the provider can delete the cloud resource and drop the finalizer itself.
+
+**Stuck deleting for another reason.** Read the Synced condition and the events (`kubectl describe`). Usually the cloud API refuses the delete because something still depends on the resource; delete that first.
+
+**Last resort: removing finalizers.** Only once you have confirmed in the cloud console that the resource is gone, or you deliberately want to keep it unmanaged. Kubernetes then drops the object straight away. If the cloud resource still exists it is orphaned: Crossplane forgets it and nobody deletes it.
+
+## Alerting with a CronJob
+
+[`deploy/cronjob.yaml`](deploy/cronjob.yaml) runs `scan` every 15 minutes in `crossplane-system`. Its ServiceAccount is bound to `crossplane-view`, plus a small ClusterRole that can list CRDs. `crossplane-view` is the read-only ClusterRole that Crossplane's RBAC manager maintains: it aggregates every role labelled `rbac.crossplane.io/aggregate-to-view: "true"`, and the RBAC manager creates one of those for each installed provider, covering that provider's managed resource types. So the job can read all managed resources without a per-provider list, and it cannot read Secrets. A Job that finds stuck resources exits 1 and shows as Failed, so anything that already watches Job status (kube-state-metrics' `kube_job_status_failed`, for example) picks it up. To also post to Slack, create the optional Secret:
+
+```sh
+kubectl -n crossplane-system create secret generic crossplane-doctor-slack \
+  --from-literal=webhook-url=https://hooks.slack.com/services/...
+```
+
+There is no published image. Build your own from the [`Dockerfile`](Dockerfile) and replace `ghcr.io/OWNER/crossplane-doctor:latest` in the manifest:
+
+```sh
+docker build -t ghcr.io/<you>/crossplane-doctor:latest .
+docker push ghcr.io/<you>/crossplane-doctor:latest
+kubectl apply -f deploy/cronjob.yaml
+```
+
+This needs the RBAC manager, which the Crossplane Helm chart deploys by default. If you installed Crossplane under another release or chart name, the role is called `<name>-view`: change `roleRef` in the manifest.
+
+Checked on a k3d cluster with Crossplane 2.5 and provider-nop: the ServiceAccount could list both nop resource types and CRDs, `kubectl auth can-i list secrets --as=system:serviceaccount:crossplane-system:crossplane-doctor -A` returned `no`, `scan` as that account found the stuck resources, and `fix` got `forbidden`.
+
+## Adding exception kinds
+
+[`exceptions.yaml`](exceptions.yaml) lists the providers `lint` checks and the kinds in them whose external-name isn't a plain name:
+
+```yaml
+providers:
+  - group: azure.upbound.io          # also matches web.azure.upbound.io etc.
+    kinds:
+      - kind: LinuxFunctionApp
+        idPrefix: /subscriptions/    # a pin must produce a full ID
+        why: ...
+      - kind: RoleAssignment         # no idPrefix: skipped entirely
+        why: GUID assigned by Azure
+```
+
+To cover another provider, add an entry with its API group and its ID-format kinds, then rebuild. To try a list without rebuilding, pass it with `--exceptions my-exceptions.yaml`. Check the provider's external-name configuration for each kind; don't assume. A pull request with a new provider is welcome.
+
+## Limits
+
+- `lint` reads patch-and-transform only. Steps that use other functions (go-templating, KCL and so on) are counted in a note and not checked. For those, lint the output of `crossplane render`.
+- The ID check is a heuristic: a pin passes when its literal value or format string starts with `idPrefix`. A pin copied from a field that already holds the full ID is reported anyway.
+- Providers that aren't listed in `exceptions.yaml` aren't linted at all, since their external-name formats vary too much to guess.
+- `scan` lists every managed resource type once per run. On clusters with very many resources that is a lot of API calls; there is no paging or caching.
+- `fix` guesses the external-name from the object. Check it against the cloud before you `--apply`.
+- Tested against Crossplane 2.5 with provider-nop on k3d, and with unit tests. Not tested against a real cloud provider in this repo.
+
+## Feedback
+
+Hit a stuck case this tool doesn't catch or explains badly? [Open an issue](https://github.com/efekaya-devops/crossplane-doctor/issues/new?template=stuck-case.yml) with the scan output. Questions and ideas go in [Discussions](https://github.com/efekaya-devops/crossplane-doctor/discussions).
+
+## License
+
+Apache-2.0, see [LICENSE](LICENSE).
+
+Background and help: https://efekaya.io

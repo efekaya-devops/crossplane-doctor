@@ -1,0 +1,227 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+)
+
+const (
+	annExtName   = "crossplane.io/external-name"
+	annPending   = "crossplane.io/external-create-pending"
+	annSucceeded = "crossplane.io/external-create-succeeded"
+	annFailed    = "crossplane.io/external-create-failed"
+	annNudge     = "crossplane-doctor/unwedged-at"
+	annPaused    = "crossplane.io/paused"
+)
+
+type problem struct{ Code, Detail string }
+
+type condition struct {
+	Status, Reason, Message string
+	Since                   time.Time
+}
+
+func getCondition(u *unstructured.Unstructured, typ string) (condition, bool) {
+	conds, _, _ := unstructured.NestedSlice(u.Object, "status", "conditions")
+	for _, c := range conds {
+		m, _ := c.(map[string]interface{})
+		if m["type"] != typ {
+			continue
+		}
+		var out condition
+		out.Status, _ = m["status"].(string)
+		out.Reason, _ = m["reason"].(string)
+		out.Message, _ = m["message"].(string)
+		ts, _ := m["lastTransitionTime"].(string)
+		out.Since, _ = time.Parse(time.RFC3339, ts)
+		return out, true
+	}
+	return condition{}, false
+}
+
+func annTime(ann map[string]string, key string) (time.Time, bool) {
+	v, ok := ann[key]
+	if !ok {
+		return time.Time{}, false
+	}
+	t, _ := time.Parse(time.RFC3339, v)
+	return t, true
+}
+
+func age(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%ds", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	}
+	return fmt.Sprintf("%dd", int(d.Hours()/24))
+}
+
+func condText(c condition) string {
+	switch {
+	case c.Reason == "" && c.Message == "":
+		return "(no reason given)"
+	case c.Message == "":
+		return c.Reason
+	}
+	return c.Reason + ": " + c.Message
+}
+
+// classify returns why a managed resource is stuck, or nothing when it looks fine.
+func classify(u *unstructured.Unstructured, now time.Time, olderThan time.Duration) []problem {
+	var out []problem
+	ann := u.GetAnnotations()
+	ready, hasReady := getCondition(u, "Ready")
+	synced, hasSynced := getCondition(u, "Synced")
+	failed, hasFailed := annTime(ann, annFailed)
+	succeeded, hasSucceeded := annTime(ann, annSucceeded)
+	pending, hasPending := annTime(ann, annPending)
+	succeededAfter := func(t time.Time) bool { return hasSucceeded && !succeeded.Before(t) }
+
+	// No age check: every failed retry rewrites the timestamp. A Ready resource
+	// keeps a stale annotation forever, so that is not a wedge.
+	if hasFailed && !succeededAfter(failed) && ready.Status != "True" {
+		out = append(out, problem{"create-failed", fmt.Sprintf(
+			"the last external create failed (%s) and none succeeded after it. If the error says the resource already exists, it was created but its external-name was never recorded.", ann[annFailed])})
+	}
+	if hasPending && !succeededAfter(pending) && !(hasFailed && !failed.Before(pending)) && now.Sub(pending) > olderThan {
+		out = append(out, problem{"create-pending", fmt.Sprintf(
+			"a create started at %s never recorded a result. Crossplane will not reconcile or delete this resource until the pending annotation is removed.", ann[annPending])})
+	}
+	if hasReady && ready.Status == "False" && now.Sub(ready.Since) > olderThan {
+		out = append(out, problem{"not-ready", fmt.Sprintf("Ready=False for %s: %s", age(now.Sub(ready.Since)), condText(ready))})
+	}
+	if hasSynced && synced.Status == "False" && now.Sub(synced.Since) > olderThan {
+		out = append(out, problem{"not-synced", fmt.Sprintf("Synced=False for %s: %s", age(now.Sub(synced.Since)), condText(synced))})
+	}
+	if !hasReady && !hasSynced && now.Sub(u.GetCreationTimestamp().Time) > olderThan {
+		out = append(out, problem{"no-status", fmt.Sprintf("no conditions after %s, so no provider has reconciled it", age(now.Sub(u.GetCreationTimestamp().Time)))})
+	}
+	if dt := u.GetDeletionTimestamp(); dt != nil && now.Sub(dt.Time) > olderThan {
+		out = append(out, problem{"deleting", fmt.Sprintf("deletion requested %s ago, still held by finalizers %v", age(now.Sub(dt.Time)), u.GetFinalizers())})
+		if ann[annPaused] == "true" {
+			out = append(out, problem{"paused", "reconciliation is paused (crossplane.io/paused=true), so the provider will not delete it"})
+		}
+	}
+	return out
+}
+
+type step struct {
+	Kind  string // check (you do it), apply (--apply does it), last-resort (needs --remove-finalizers too)
+	Title string
+	Cmd   string
+	Patch string // JSON merge patch sent by --apply
+}
+
+func has(probs []problem, codes ...string) bool {
+	for _, p := range probs {
+		for _, c := range codes {
+			if p.Code == c {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// externalName picks the name to point Crossplane at: an explicit override,
+// then the current annotation, then spec.forProvider.name, then metadata.name.
+// For ID-format kinds only an override or a current value with the right
+// prefix counts; guessing a bare name there is what breaks them.
+func externalName(u *unstructured.Unstructured, override string, idk *idKind) string {
+	if override != "" {
+		return override
+	}
+	cur := u.GetAnnotations()[annExtName]
+	if idk != nil && idk.IDPrefix != "" {
+		if strings.HasPrefix(cur, idk.IDPrefix) {
+			return cur
+		}
+		return ""
+	}
+	if cur != "" {
+		return cur
+	}
+	if n, _, _ := unstructured.NestedString(u.Object, "spec", "forProvider", "name"); n != "" {
+		return n
+	}
+	return u.GetName()
+}
+
+var shellSafe = regexp.MustCompile(`^[A-Za-z0-9._/:=@%+-]+$`)
+
+func shq(s string) string {
+	if shellSafe.MatchString(s) {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// recoverySteps lists what to do for the problems found. target is the kubectl
+// resource argument, including "-n <ns>" for namespaced resources.
+func recoverySteps(probs []problem, target, extName string, idk *idKind, now time.Time) []step {
+	var steps []step
+	wedged := has(probs, "create-failed", "create-pending")
+	if wedged {
+		steps = append(steps,
+			step{Kind: "check", Title: "Find the cloud resource in the provider's console or CLI. If it exists, external-name must be its name (or ID). If it does not exist, removing the lock lets the provider carry on: create it again, or finish a pending delete."},
+			step{Kind: "check", Title: "If a composition or GitOps tool sets external-name on this object, make sure it sets the same value, or it will undo the next step."},
+		)
+		// Providers ignore changes to the external-create-* annotations, so
+		// removing the lock alone does not trigger a reconcile. The extra
+		// annotation does.
+		stamp := now.UTC().Format(time.RFC3339)
+		patch, _ := json.Marshal(map[string]interface{}{"metadata": map[string]interface{}{"annotations": map[string]interface{}{
+			annExtName: extName, annFailed: nil, annPending: nil, annNudge: stamp,
+		}}})
+		annotate := step{
+			Kind:  "apply",
+			Title: "Point Crossplane at the existing resource, remove the create lock and trigger a reconcile.",
+			Cmd: fmt.Sprintf("kubectl annotate %s %s %s- %s- %s=%s --overwrite",
+				target, shq(annExtName+"="+extName), annFailed, annPending, annNudge, stamp),
+			Patch: string(patch),
+		}
+		if extName == "" {
+			annotate.Kind = "check"
+			annotate.Title = fmt.Sprintf("Point Crossplane at the existing resource and remove the create lock. This kind needs the full ID (starting with %s) as external-name; pass it with --external-name.", idk.IDPrefix)
+			annotate.Cmd = fmt.Sprintf("kubectl annotate %s %s %s- %s- %s=%s --overwrite",
+				target, shq(annExtName+"=<full ID>"), annFailed, annPending, annNudge, stamp)
+			annotate.Patch = ""
+		}
+		steps = append(steps, annotate, step{Kind: "check",
+			Title: "Watch it reconcile. If nothing changes within a few minutes, restart the provider pod.",
+			Cmd:   "kubectl get " + target + " -w"})
+	}
+	if !wedged && has(probs, "not-ready", "not-synced", "no-status", "deleting") {
+		title := "Read the condition message and the events. Common causes: a missing or wrong ProviderConfig or credentials, a value the cloud API rejects, a dependency that is not ready, or (when deleting) something in the cloud that still depends on this resource."
+		if has(probs, "no-status") {
+			title = "No provider has touched this resource. Check that the provider for this kind is installed and healthy (kubectl get providers) and that the ProviderConfig it references exists."
+		}
+		steps = append(steps, step{Kind: "check", Title: title, Cmd: "kubectl describe " + target})
+	}
+	if has(probs, "paused") {
+		steps = append(steps, step{
+			Kind:  "apply",
+			Title: "Unpause it so the provider can delete the cloud resource and remove the finalizer itself.",
+			Cmd:   fmt.Sprintf("kubectl annotate %s %s-", target, annPaused),
+			Patch: fmt.Sprintf(`{"metadata":{"annotations":{%q:null}}}`, annPaused),
+		})
+	}
+	if has(probs, "deleting") {
+		steps = append(steps, step{
+			Kind:  "last-resort",
+			Title: "Only after you have confirmed the cloud resource is gone: remove the finalizers so Kubernetes can drop the object. If the cloud resource still exists it becomes orphaned: nothing manages or deletes it any more and it keeps costing money.",
+			Cmd:   fmt.Sprintf(`kubectl patch %s --type=merge -p '{"metadata":{"finalizers":[]}}'`, target),
+			Patch: `{"metadata":{"finalizers":null}}`,
+		})
+	}
+	return steps
+}

@@ -1,0 +1,125 @@
+package main
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+)
+
+var now = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+
+func ts(ago time.Duration) string { return now.Add(-ago).Format(time.RFC3339) }
+
+func mr(ann map[string]string, conds ...map[string]interface{}) *unstructured.Unstructured {
+	u := &unstructured.Unstructured{Object: map[string]interface{}{
+		"apiVersion": "nop.crossplane.io/v1alpha1", "kind": "NopResource",
+		"metadata": map[string]interface{}{"name": "demo"},
+	}}
+	u.SetAnnotations(ann)
+	u.SetCreationTimestamp(metav1.NewTime(now.Add(-48 * time.Hour)))
+	var cs []interface{}
+	for _, c := range conds {
+		cs = append(cs, c)
+	}
+	if cs != nil {
+		_ = unstructured.SetNestedSlice(u.Object, cs, "status", "conditions")
+	}
+	return u
+}
+
+func cond(typ, status string, ago time.Duration) map[string]interface{} {
+	return map[string]interface{}{"type": typ, "status": status, "reason": "ReconcileError", "message": "boom", "lastTransitionTime": ts(ago)}
+}
+
+func codes(p []problem) string {
+	var s []string
+	for _, x := range p {
+		s = append(s, x.Code)
+	}
+	return strings.Join(s, ",")
+}
+
+func TestClassify(t *testing.T) {
+	deleting := mr(nil, cond("Ready", "True", time.Hour))
+	deleting.SetDeletionTimestamp(&metav1.Time{Time: now.Add(-20 * time.Minute)})
+	deleting.SetFinalizers([]string{"finalizer.managedresource.crossplane.io"})
+	paused := mr(map[string]string{annPaused: "true"}, cond("Ready", "True", time.Hour))
+	paused.SetDeletionTimestamp(&metav1.Time{Time: now.Add(-20 * time.Minute)})
+	freshDelete := mr(nil, cond("Ready", "True", time.Hour))
+	freshDelete.SetDeletionTimestamp(&metav1.Time{Time: now.Add(-time.Minute)})
+
+	cases := []struct {
+		name string
+		u    *unstructured.Unstructured
+		want string
+	}{
+		{"healthy", mr(nil, cond("Ready", "True", time.Hour), cond("Synced", "True", time.Hour)), ""},
+		{"stale failed annotation on a Ready resource", mr(map[string]string{annFailed: ts(time.Hour)}, cond("Ready", "True", time.Hour)), ""},
+		{"failed, nothing after it", mr(map[string]string{annFailed: ts(time.Minute)}, cond("Ready", "False", time.Minute)), "create-failed"},
+		{"failed, then succeeded", mr(map[string]string{annFailed: ts(time.Hour), annSucceeded: ts(time.Minute)}, cond("Ready", "False", time.Minute)), ""},
+		{"failed before an older success", mr(map[string]string{annSucceeded: ts(time.Hour), annFailed: ts(time.Minute)}, cond("Synced", "False", time.Hour)), "create-failed,not-synced"},
+		{"pending with no result", mr(map[string]string{annPending: ts(time.Hour)}), "create-pending,no-status"},
+		{"pending, still young", mr(map[string]string{annPending: ts(time.Minute)}, cond("Ready", "False", time.Minute)), ""},
+		{"pending then succeeded", mr(map[string]string{annPending: ts(time.Hour), annSucceeded: ts(time.Hour)}, cond("Ready", "True", time.Hour)), ""},
+		{"not ready for long", mr(nil, cond("Ready", "False", time.Hour)), "not-ready"},
+		{"deleting for long", deleting, "deleting"},
+		{"deleting just now", freshDelete, ""},
+		{"deleting while paused", paused, "deleting,paused"},
+		{"paused, not deleting", mr(map[string]string{annPaused: "true"}, cond("Ready", "True", time.Hour)), ""},
+	}
+	for _, c := range cases {
+		if got := codes(classify(c.u, now, 15*time.Minute)); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestRecoverySteps(t *testing.T) {
+	ex, _ := loadExceptions("")
+	wedged := []problem{{Code: "create-failed"}, {Code: "deleting"}}
+
+	steps := recoverySteps(wedged, "nopresources.nop.crossplane.io/demo", "my-name", nil, now)
+	var kinds []string
+	for _, s := range steps {
+		kinds = append(kinds, s.Kind)
+	}
+	if got := strings.Join(kinds, ","); got != "check,check,apply,check,last-resort" {
+		t.Fatalf("step kinds = %s", got)
+	}
+	if want := `{"metadata":{"annotations":{"crossplane-doctor/unwedged-at":"2026-01-01T12:00:00Z","crossplane.io/external-create-failed":null,"crossplane.io/external-create-pending":null,"crossplane.io/external-name":"my-name"}}}`; steps[2].Patch != want {
+		t.Errorf("annotate patch = %s", steps[2].Patch)
+	}
+	if !strings.Contains(steps[2].Cmd, "crossplane.io/external-name=my-name crossplane.io/external-create-failed- crossplane.io/external-create-pending- crossplane-doctor/unwedged-at=2026-01-01T12:00:00Z") {
+		t.Errorf("annotate cmd = %s", steps[2].Cmd)
+	}
+
+	steps = recoverySteps([]problem{{Code: "deleting"}, {Code: "paused"}}, "x/demo", "demo", nil, now)
+	if len(steps) != 3 || steps[1].Kind != "apply" || !strings.Contains(steps[1].Cmd, "crossplane.io/paused-") || steps[2].Kind != "last-resort" {
+		t.Errorf("paused steps = %+v", steps)
+	}
+
+	// ID-format kind without a known ID: never guess a bare name.
+	app := mr(nil)
+	app.SetAPIVersion("web.azure.upbound.io/v1beta1")
+	app.SetKind("LinuxFunctionApp")
+	_, idk := ex.lookup(app.GetAPIVersion(), app.GetKind())
+	if n := externalName(app, "", idk); n != "" {
+		t.Fatalf("externalName for ID kind = %q, want empty", n)
+	}
+	steps = recoverySteps(wedged, "x/demo", "", idk, now)
+	if steps[2].Kind != "check" || steps[2].Patch != "" {
+		t.Errorf("ID kind annotate step must be manual, got %+v", steps[2])
+	}
+	if n := externalName(app, "/subscriptions/0/x", idk); n != "/subscriptions/0/x" {
+		t.Errorf("override ignored: %q", n)
+	}
+
+	named := mr(nil)
+	_ = unstructured.SetNestedField(named.Object, "real-name", "spec", "forProvider", "name")
+	if n := externalName(named, "", nil); n != "real-name" {
+		t.Errorf("externalName = %q, want spec.forProvider.name", n)
+	}
+}

@@ -1,0 +1,98 @@
+# Runs `crossplane-doctor scan` every 15 minutes. Read-only: it never changes
+# a resource. A Job that finds stuck resources exits 1 and shows as Failed,
+# so anything that already watches Job status picks it up.
+#
+# Slack (optional):
+#   kubectl -n crossplane-system create secret generic crossplane-doctor-slack \
+#     --from-literal=webhook-url=https://hooks.slack.com/services/...
+#
+# Image: build and push your own (see README), then replace the image below.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: crossplane-doctor
+  namespace: crossplane-system
+---
+# Read access to managed resources comes from crossplane-view, the ClusterRole
+# Crossplane's RBAC manager keeps up to date for every installed provider. It
+# does not include Secrets. If you installed Crossplane under another Helm
+# release or chart name, the role is called <name>-view; adjust roleRef.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: crossplane-doctor-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: crossplane-view
+subjects:
+  - kind: ServiceAccount
+    name: crossplane-doctor
+    namespace: crossplane-system
+---
+# scan finds managed resource types by listing CRDs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: crossplane-doctor-crds
+rules:
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: crossplane-doctor-crds
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: crossplane-doctor-crds
+subjects:
+  - kind: ServiceAccount
+    name: crossplane-doctor
+    namespace: crossplane-system
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: crossplane-doctor
+  namespace: crossplane-system
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          serviceAccountName: crossplane-doctor
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: scan
+              image: ghcr.io/OWNER/crossplane-doctor:latest
+              args: ["scan", "--older-than", "15m"]
+              env:
+                - name: SLACK_WEBHOOK_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: crossplane-doctor-slack
+                      key: webhook-url
+                      optional: true
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]

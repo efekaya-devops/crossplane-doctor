@@ -1,0 +1,22 @@
+apiVersion: platform.example.com/v1alpha1
+kind: XDatabase
+metadata:
+  name: demo
+---
+apiVersion: dbforpostgresql.azure.upbound.io/v1beta1
+kind: FlexibleServer
+metadata:
+  name: demo-server
+  annotations:
+    crossplane.io/external-name: demo-server
+---
+apiVersion: dbforpostgresql.azure.upbound.io/v1beta1
+kind: FlexibleServerDatabase
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: db
+---
+apiVersion: azure.upbound.io/v1beta1
+kind: ProviderConfig
+metadata:
+  name: default

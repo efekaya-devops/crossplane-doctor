@@ -1,0 +1,5 @@
+.claude/
+.DS_Store
+/crossplane-doctor
+/kubectl-crossplane_doctor
+/dist/
