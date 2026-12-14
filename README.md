@@ -33,6 +33,13 @@ ln -s "$(command -v crossplane-doctor)" /usr/local/bin/kubectl-crossplane_doctor
 kubectl crossplane-doctor scan
 ```
 
+For a shorter name, link it as `xdoc` the same way:
+
+```sh
+ln -s "$(command -v crossplane-doctor)" /usr/local/bin/xdoc
+xdoc scan
+```
+
 `scan` and `fix` use your current kubeconfig context, like kubectl. Pass `--context` to pick another one. `fix` prints the cluster address before it does anything.
 
 ## Commands
