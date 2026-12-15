@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -283,7 +284,11 @@ func printRenderSummary(w io.Writer, st style, outcomes []renderOutcome, verbose
 			if o.Job.Label != "" {
 				via = " [via " + o.Job.Label + "]"
 			}
-			fmt.Fprintln(w, wrap(name+via+": "+o.Err.Error(), "  "+st.red("✗")+" ", "    ", width))
+			head, hint := explainRenderErr(o.Err, o.Job.Notes)
+			fmt.Fprintln(w, wrap(name+via+": "+head, "  "+st.red("✗")+" ", "    ", width))
+			if hint != "" {
+				fmt.Fprintln(w, wrap(hint, "      "+st.dim("what to do")+" ", "                  ", width))
+			}
 		}
 		if verbose || o.Err != nil {
 			for _, n := range o.Job.Notes {
@@ -294,6 +299,39 @@ func printRenderSummary(w io.Writer, st style, outcomes []renderOutcome, verbose
 			}
 		}
 	}
+}
+
+var (
+	reStep = regexp.MustCompile(`pipeline step "([^"]+)" returned a fatal result`)
+	reFail = regexp.MustCompile(`error calling fail: (.+?)(?:\n|$)`)
+)
+
+// explainRenderErr turns crossplane's nested render error into one line that
+// says where it broke, plus what to do. Unknown errors pass through unchanged.
+func explainRenderErr(err error, notes []string) (head, hint string) {
+	msg := strings.Join(strings.Fields(err.Error()), " ")
+	if m := reFail.FindStringSubmatch(msg); m != nil {
+		step := "a template step"
+		if sm := reStep.FindStringSubmatch(msg); sm != nil {
+			step = "step " + sm[1]
+		}
+		head = "the Composition's own check in " + step + " stopped the render: " + m[1]
+		hint = "This is a guard in the Composition, not an external-name problem. The example does not satisfy it: change the example, not the Composition."
+		for _, n := range notes {
+			if strings.Contains(n, "names no Composition") {
+				hint += " This example names no Composition, so it was also tried against ones it was not written for. Add compositionRef to it to stop that."
+				break
+			}
+		}
+		return head, hint
+	}
+	switch {
+	case strings.Contains(msg, "Cannot connect to the Docker daemon"), strings.Contains(msg, "docker.sock"):
+		return msg, "Docker is not reachable. Start it, or set DOCKER_HOST (colima: docker context use colima)."
+	case strings.Contains(msg, "cannot pull") || strings.Contains(msg, "pull access denied"):
+		return msg, "A Function image could not be pulled. Check the network and the package address in the Function document."
+	}
+	return msg, ""
 }
 
 func sortStrings(s []string) { slices.Sort(s) }

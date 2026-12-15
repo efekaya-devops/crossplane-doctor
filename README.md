@@ -109,7 +109,7 @@ In CI (GitHub Actions):
 - run: crossplane-doctor lint -o github --baseline xdoc-baseline.json
 ```
 
-`-o github` shows each finding as an annotation on the pull request line. `--baseline` ignores the findings recorded by `crossplane-doctor lint --write-baseline xdoc-baseline.json` (commit that file once), so an existing repo can adopt the check and only new findings fail the build. For GitHub code scanning use `-o sarif > xdoc.sarif` and upload it with `github/codeql-action/upload-sarif`. Exit codes: 0 clean, 1 findings, 2 error or nothing checked.
+`-o github` shows each finding as an annotation on the pull request line. `--baseline` ignores the findings recorded by `crossplane-doctor lint --write-baseline xdoc-baseline.json` (commit that file once), so an existing repo can adopt the check and only new findings fail the build. For GitHub code scanning use `-o sarif > xdoc.sarif` and upload it with `github/codeql-action/upload-sarif`. Exit codes: 0 clean, 1 findings, 2 error, nothing checked, a Composition that could not be rendered, or a Composition file that is not valid YAML (skipped Helm templates are fine). Every skipped file is listed, and a failed render says which step stopped it and what to change.
 
 ### 2. Something is stuck: find it
 

@@ -103,3 +103,14 @@ providers:
 		t.Errorf("override: got %q, want the not-pinned warning", got)
 	}
 }
+
+func TestBrokenCompositions(t *testing.T) {
+	d := t.TempDir()
+	comp := filepath.Join(d, "c.yaml")
+	helm := filepath.Join(d, "h.yaml")
+	os.WriteFile(comp, []byte("kind: Composition\nspec: [oops\n"), 0o644)
+	os.WriteFile(helm, []byte("{{ if .x }}\nkind: Foo\n{{ end }}\n"), 0o644)
+	if n := brokenCompositions([]string{comp + ": bad", helm + ": bad"}, d); n != 1 {
+		t.Fatalf("want 1 broken Composition (Helm template ignored), got %d", n)
+	}
+}

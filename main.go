@@ -11,6 +11,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -153,6 +155,10 @@ func cmdLint(args []string) int {
 	var findings []lintFinding
 	var skipped []string
 	var outcomes []renderOutcome
+	root := "."
+	if len(pos) == 1 {
+		root = pos[0]
+	}
 	switch {
 	case *fromCluster:
 		findings, skipped, err = lintCluster(*kctx, ex)
@@ -186,6 +192,7 @@ func cmdLint(args []string) int {
 		}
 		i++
 	}
+	brokenComps := brokenCompositions(unreadable, root)
 	addLines(findings)
 	findings, suppressed, badIgnores := applyIgnores(findings)
 	if *format != "text" && *format != "github" && *format != "sarif" {
@@ -222,6 +229,10 @@ func cmdLint(args []string) int {
 		if problems > 0 {
 			return 1
 		}
+		if brokenComps > 0 {
+			fmt.Fprintf(os.Stderr, "error: %d Composition file(s) are not valid YAML and were not checked\n", brokenComps)
+			return 2
+		}
 		if linted == 0 && !*allowEmpty {
 			fmt.Fprintln(os.Stderr, "error: nothing was checked, so a pass would mean nothing. Pass --allow-empty if that is expected")
 			return 2
@@ -231,6 +242,10 @@ func cmdLint(args []string) int {
 	st := newStyle(os.Stdout)
 	problems := printLintReport(os.Stdout, st, findings, skipped, linted, *doRender)
 	printRenderSummary(os.Stdout, st, outcomes, *verbose)
+	if len(unreadable) > 0 {
+		fmt.Fprintln(os.Stdout)
+		fmt.Fprintln(os.Stdout, wrap(fmt.Sprintf("%d file(s) skipped because they are not valid YAML (listed under Notes), so nothing in them was checked.", len(unreadable)), st.red("✗")+" ", "  ", termWidth()))
+	}
 	var notes []string
 	if knownBase > 0 {
 		notes = append(notes, fmt.Sprintf("%d finding(s) already in the baseline %s are not counted", knownBase, *baselineFileFlag))
@@ -265,8 +280,11 @@ func cmdLint(args []string) int {
 		}
 	}
 	switch {
+	case brokenComps > 0:
+		fmt.Fprintf(os.Stderr, "error: %d Composition file(s) are not valid YAML and were not checked, so the result is incomplete\n", brokenComps)
+		return 2
 	case renderFailed > 0:
-		fmt.Fprintf(os.Stderr, "error: %d Composition(s) could not be rendered, so the result is incomplete\n", renderFailed)
+		fmt.Fprintf(os.Stderr, "error: %d Composition(s) could not be rendered, so the result is incomplete. The reason for each is listed above under \"crossplane render\"\n", renderFailed)
 		return 2
 	case linted == 0 && !*allowEmpty:
 		fmt.Fprintln(os.Stderr, "error: nothing was checked, so a pass would mean nothing. Pass --allow-empty if that is expected")
@@ -740,4 +758,21 @@ func cmdFix(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+// brokenCompositions counts unreadable files that look like Compositions.
+// Helm templates are not YAML either and are fine to skip; a Composition is not.
+func brokenCompositions(unreadable []string, root string) int {
+	n := 0
+	for _, u := range unreadable {
+		p, _, _ := strings.Cut(u, ": ")
+		b, err := os.ReadFile(p)
+		if err != nil {
+			b, err = os.ReadFile(filepath.Join(root, p))
+		}
+		if err == nil && regexp.MustCompile(`(?m)^kind:\s*Composition\b`).Match(b) {
+			n++
+		}
+	}
+	return n
 }
