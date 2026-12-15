@@ -78,7 +78,6 @@ func TestClassify(t *testing.T) {
 }
 
 func TestRecoverySteps(t *testing.T) {
-	ex, _ := loadExceptions("")
 	wedged := []problem{{Code: "create-failed"}, {Code: "deleting"}}
 
 	steps := recoverySteps(wedged, "nopresources.nop.crossplane.io/demo", "my-name", nil, now)
@@ -105,15 +104,15 @@ func TestRecoverySteps(t *testing.T) {
 	app := mr(nil)
 	app.SetAPIVersion("web.azure.upbound.io/v1beta1")
 	app.SetKind("LinuxFunctionApp")
-	_, idk := ex.lookup(app.GetAPIVersion(), app.GetKind())
-	if n := externalName(app, "", idk); n != "" {
+	rec, _ := lookupRecord(app.GetAPIVersion(), app.GetKind())
+	if n := externalName(app, "", rec); n != "" {
 		t.Fatalf("externalName for ID kind = %q, want empty", n)
 	}
-	steps = recoverySteps(wedged, "x/demo", "", idk, now)
+	steps = recoverySteps(wedged, "x/demo", "", rec, now)
 	if steps[2].Kind != "check" || steps[2].Patch != "" {
 		t.Errorf("ID kind annotate step must be manual, got %+v", steps[2])
 	}
-	if n := externalName(app, "/subscriptions/0/x", idk); n != "/subscriptions/0/x" {
+	if n := externalName(app, "/subscriptions/0/x", rec); n != "/subscriptions/0/x" {
 		t.Errorf("override ignored: %q", n)
 	}
 

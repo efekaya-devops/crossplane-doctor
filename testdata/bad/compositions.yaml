@@ -32,6 +32,27 @@ spec:
             patches:
               - fromFieldPath: metadata.name
                 toFieldPath: metadata.annotations[crossplane.io/external-name]
+          - name: subnet
+            base:
+              apiVersion: ec2.aws.upbound.io/v1beta1
+              kind: Subnet
+            patches:
+              - fromFieldPath: metadata.name
+                toFieldPath: metadata.annotations[crossplane.io/external-name]
+          - name: webapp
+            base:
+              apiVersion: web.azure.upbound.io/v1beta1
+              kind: LinuxWebApp
+            patches:
+              - type: CombineFromComposite
+                combine:
+                  variables:
+                    - fromFieldPath: spec.subscriptionId
+                    - fromFieldPath: metadata.name
+                  strategy: string
+                  string:
+                    fmt: "/subscriptions/%s/providers/Microsoft.Web/sites/%s"
+                toFieldPath: metadata.annotations[crossplane.io/external-name]
 ---
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition

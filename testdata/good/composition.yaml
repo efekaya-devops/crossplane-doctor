@@ -52,6 +52,13 @@ spec:
                   string:
                     fmt: "/subscriptions/%s/resourceGroups/rg-%s/providers/Microsoft.Web/sites/%s"
                 toFieldPath: metadata.annotations[crossplane.io/external-name]
+          - name: web
+            base:
+              apiVersion: web.azure.upbound.io/v1beta1
+              kind: LinuxWebApp
+            patches:
+              - fromFieldPath: metadata.name
+                toFieldPath: metadata.annotations[crossplane.io/external-name]
           - name: access
             base:
               apiVersion: authorization.azure.upbound.io/v1beta1

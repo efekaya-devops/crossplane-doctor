@@ -1,7 +1,6 @@
 package main
 
 import (
-	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -18,8 +17,7 @@ import (
 
 const extNamePath = "metadata.annotations[crossplane.io/external-name]"
 
-//go:embed exceptions.yaml
-var defaultExceptions []byte
+const notPinned = "crossplane.io/external-name is not pinned; a create that is slow to report back can leave it empty, the next reconcile creates again and the resource wedges with external-create-failed. Patch it from the same field that sets the name."
 
 type idKind struct {
 	Kind     string `json:"kind"`
@@ -27,6 +25,8 @@ type idKind struct {
 	Why      string `json:"why"`
 }
 
+// exceptions is the --exceptions override file: entries listed here are
+// checked instead of the identity dataset, for providers it does not cover.
 type exceptions struct {
 	Providers []struct {
 		Group string   `json:"group"`
@@ -35,15 +35,15 @@ type exceptions struct {
 }
 
 func loadExceptions(path string) (exceptions, error) {
-	data := defaultExceptions
-	if path != "" {
-		var err error
-		if data, err = os.ReadFile(path); err != nil {
-			return exceptions{}, err
-		}
+	if path == "" {
+		return exceptions{}, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return exceptions{}, err
 	}
 	var ex exceptions
-	err := yaml.UnmarshalStrict(data, &ex)
+	err = yaml.UnmarshalStrict(data, &ex)
 	return ex, err
 }
 
@@ -228,26 +228,70 @@ func pins(res map[string]interface{}, sets []interface{}) []string {
 }
 
 // checkPin returns a problem description, or "" when the pins are fine.
+// The identity dataset is the source of truth; --exceptions entries override
+// it for the kinds they list.
 func checkPin(apiVersion, kind string, pins []string, ex exceptions) string {
-	inScope, idk := ex.lookup(apiVersion, kind)
-	switch {
-	case !inScope:
-		return ""
-	case idk == nil:
-		if len(pins) == 0 {
-			return "crossplane.io/external-name is not pinned; a create that is slow to report back can leave it empty, the next reconcile creates again and the resource wedges with external-create-failed. Patch it from the same field that sets the name."
-		}
-	case idk.IDPrefix != "":
-		for _, p := range pins {
-			if !strings.HasPrefix(p, idk.IDPrefix) {
-				if p == "" {
-					p = "a plain field copy"
-				} else {
-					p = strconv.Quote(p)
+	if inScope, idk := ex.lookup(apiVersion, kind); inScope {
+		switch {
+		case idk == nil:
+			if len(pins) == 0 {
+				return notPinned
+			}
+		case idk.IDPrefix != "":
+			for _, p := range pins {
+				if strings.HasPrefix(p, "%s") {
+					continue // a format string starting with a placeholder cannot be resolved statically
 				}
-				return fmt.Sprintf("external-name is pinned to %s but this kind needs a full ID starting with %q (%s). Build the ID with CombineFromComposite, or drop the pin.", p, idk.IDPrefix, idk.Why)
+				if !strings.HasPrefix(p, idk.IDPrefix) {
+					return fmt.Sprintf("external-name is pinned to %s but this kind needs a full ID starting with %q (%s). Build the ID with CombineFromComposite, or drop the pin.", pinText(p), idk.IDPrefix, idk.Why)
+				}
+			}
+		}
+		return ""
+	}
+	rec, ok := lookupRecord(apiVersion, kind)
+	if !ok {
+		return ""
+	}
+	if len(pins) == 0 {
+		// Provider-generated kinds have nothing to pin.
+		if rec.Identity != "provider-generated" && rec.Pinnable {
+			return notPinned + fmt.Sprintf(" (external-name is %s)", rec.ExternalNameIs)
+		}
+		return ""
+	}
+	switch rec.Identity {
+	case "provider-generated":
+		if rec.Provider == "provider-upjet-azure" {
+			// Azure builds the ID from the subscription; a pin without it is wrong.
+			for _, p := range pins {
+				if strings.HasPrefix(p, "%s") {
+					continue // a format string starting with a placeholder cannot be resolved statically
+				}
+				if !strings.HasPrefix(p, "/subscriptions/") {
+					return fmt.Sprintf("external-name is pinned to %s but this kind needs a full ID starting with %q (%s). Build the ID with CombineFromComposite, or drop the pin.", pinText(p), "/subscriptions/", rec.WedgeReason)
+				}
+			}
+			return ""
+		}
+		return fmt.Sprintf("external-name of %s is assigned by the cloud (%s); a pinned value is never the real ID. Remove the pin.", kind, rec.UpstreamFunc)
+	case "name", "parameter", "templated":
+		if !rec.Pinnable {
+			return ""
+		}
+		for _, p := range pins {
+			if strings.HasPrefix(p, "/subscriptions/") || strings.HasPrefix(p, "arn:") || strings.HasPrefix(p, "projects/") {
+				return fmt.Sprintf("this kind takes the bare %s as external-name; the provider builds the full ID from template %s. Pin the bare value.", rec.ExternalNameIs, rec.IDTemplate)
 			}
 		}
 	}
 	return ""
+}
+
+// pinText renders a pin for an error message; "" means a plain field copy.
+func pinText(p string) string {
+	if p == "" {
+		return "a plain field copy"
+	}
+	return strconv.Quote(p)
 }

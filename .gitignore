@@ -3,3 +3,4 @@
 /crossplane-doctor
 /kubectl-crossplane_doctor
 /dist/
+.scratch-*

@@ -31,6 +31,8 @@ Usage:
   crossplane-doctor scan [--older-than 15m] [--slack-webhook URL] [--context NAME]
   crossplane-doctor fix <kind>/<name> [-n NAMESPACE] [--apply] [--remove-finalizers]
                         [--external-name NAME] [--context NAME]
+  crossplane-doctor explain <Kind|group/Kind|terraform_type> [-o json]
+  crossplane-doctor hashid nacl-rule --nacl ID --rule N --egress=true|false --protocol P
   crossplane-doctor version
 
 lint   checks Composition YAML (or rendered managed resources) for external-name problems.
@@ -38,6 +40,13 @@ scan   lists stuck managed resources in the current cluster. Read-only.
 fix    prints the recovery steps for one resource. --apply performs the
        Kubernetes-side ones (annotations; finalizers only with --remove-finalizers).
        It never calls a cloud API.
+explain prints what the identity dataset knows about a kind: how its
+       external-name is derived, whether pinning helps, and known upstream issues.
+hashid computes a cloud ID the Terraform provider derives by hashing
+       (nacl-rule: the network ACL rule ID).
+
+The --exceptions file overrides the identity dataset for the kinds it lists,
+for providers the dataset does not cover.
 
 Exit codes: 0 nothing found, 1 findings, 2 error.
 `
@@ -55,6 +64,10 @@ func main() {
 		code = cmdScan(args)
 	case "fix":
 		code = cmdFix(args)
+	case "explain":
+		code = cmdExplain(args)
+	case "hashid":
+		code = cmdHashid(args)
 	case "version", "--version":
 		fmt.Println(version)
 	case "help", "-h", "--help":
@@ -88,7 +101,7 @@ func fail(err error) int {
 
 func cmdLint(args []string) int {
 	fs := flag.NewFlagSet("lint", flag.ContinueOnError)
-	exPath := fs.String("exceptions", "", "exception kinds file (default: the built-in list)")
+	exPath := fs.String("exceptions", "", "override the identity dataset for the kinds it lists (optional)")
 	pos, err := parse(fs, args)
 	if err != nil || len(pos) != 1 {
 		fmt.Fprint(os.Stderr, usage)
@@ -189,14 +202,9 @@ func cmdScan(args []string) int {
 	olderThan := fs.Duration("older-than", 15*time.Minute, "only report problems older than this")
 	webhook := fs.String("slack-webhook", os.Getenv("SLACK_WEBHOOK_URL"), "post a summary to this Slack incoming webhook (default $SLACK_WEBHOOK_URL)")
 	kctx := fs.String("context", "", "kubeconfig context (default: current)")
-	exPath := fs.String("exceptions", "", "exception kinds file (default: the built-in list)")
 	if pos, err := parse(fs, args); err != nil || len(pos) != 0 {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
-	}
-	ex, err := loadExceptions(*exPath)
-	if err != nil {
-		return fail(err)
 	}
 	dc, _, err := kube(*kctx)
 	if err != nil {
@@ -223,7 +231,7 @@ func cmdScan(args []string) int {
 				continue
 			}
 			target := t.target(u)
-			_, idk := ex.lookup(u.GetAPIVersion(), u.GetKind())
+			rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
 			fmt.Println(target)
 			codes := make([]string, len(probs))
 			for i, p := range probs {
@@ -231,7 +239,7 @@ func cmdScan(args []string) int {
 				codes[i] = p.Code
 			}
 			fmt.Println("  recovery (run `crossplane-doctor fix " + target + "` for the commands):")
-			for _, s := range recoverySteps(probs, target, externalName(u, "", idk), idk, now) {
+			for _, s := range recoverySteps(probs, target, externalName(u, "", rec), rec, now) {
 				first, _, _ := strings.Cut(s.Title, ". ")
 				fmt.Printf("    %-12s %s\n", s.Kind, strings.TrimSuffix(first, "."))
 			}
@@ -296,17 +304,12 @@ func cmdFix(args []string) int {
 	rmFinalizers := fs.Bool("remove-finalizers", false, "with --apply, also perform the last-resort finalizer removal")
 	extName := fs.String("external-name", "", "the cloud resource's real name or ID (default: derived from the object)")
 	kctx := fs.String("context", "", "kubeconfig context (default: current)")
-	exPath := fs.String("exceptions", "", "exception kinds file (default: the built-in list)")
 	pos, err := parse(fs, args)
 	if err != nil || len(pos) != 1 || !strings.Contains(pos[0], "/") {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
 	}
 	typeArg, name, _ := strings.Cut(pos[0], "/")
-	ex, err := loadExceptions(*exPath)
-	if err != nil {
-		return fail(err)
-	}
 	dc, host, err := kube(*kctx)
 	if err != nil {
 		return fail(err)
@@ -343,13 +346,19 @@ func cmdFix(args []string) int {
 	for _, p := range probs {
 		fmt.Printf("  %-15s %s\n", p.Code, p.Detail)
 	}
-	_, idk := ex.lookup(u.GetAPIVersion(), u.GetKind())
-	steps := recoverySteps(probs, target, externalName(u, *extName, idk), idk, now)
+	rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
+	steps := recoverySteps(probs, target, externalName(u, *extName, rec), rec, now)
 	fmt.Println("\nSteps:")
 	for i, s := range steps {
 		fmt.Printf("%d. [%s] %s\n", i+1, s.Kind, s.Title)
 		if s.Cmd != "" {
 			fmt.Printf("     %s\n", s.Cmd)
+		}
+	}
+	if rec != nil && len(rec.KnownIssues) > 0 {
+		fmt.Println("\nKnown upstream issues:")
+		for _, ki := range rec.KnownIssues {
+			fmt.Printf("  %s (%s)\n", ki.URL, ki.State)
 		}
 	}
 	if !*apply {

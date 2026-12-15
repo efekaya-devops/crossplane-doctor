@@ -134,18 +134,15 @@ func has(probs []problem, codes ...string) bool {
 
 // externalName picks the name to point Crossplane at: an explicit override,
 // then the current annotation, then spec.forProvider.name, then metadata.name.
-// For ID-format kinds only an override or a current value with the right
-// prefix counts; guessing a bare name there is what breaks them.
-func externalName(u *unstructured.Unstructured, override string, idk *idKind) string {
+// For provider-generated kinds only an override or the current annotation
+// counts; guessing a bare name there is what breaks them.
+func externalName(u *unstructured.Unstructured, override string, rec *record) string {
 	if override != "" {
 		return override
 	}
 	cur := u.GetAnnotations()[annExtName]
-	if idk != nil && idk.IDPrefix != "" {
-		if strings.HasPrefix(cur, idk.IDPrefix) {
-			return cur
-		}
-		return ""
+	if rec != nil && rec.Identity == "provider-generated" {
+		return cur // may be "" — the caller turns that into a check step
 	}
 	if cur != "" {
 		return cur
@@ -167,7 +164,7 @@ func shq(s string) string {
 
 // recoverySteps lists what to do for the problems found. target is the kubectl
 // resource argument, including "-n <ns>" for namespaced resources.
-func recoverySteps(probs []problem, target, extName string, idk *idKind, now time.Time) []step {
+func recoverySteps(probs []problem, target, extName string, rec *record, now time.Time) []step {
 	var steps []step
 	wedged := has(probs, "create-failed", "create-pending")
 	if wedged {
@@ -175,6 +172,7 @@ func recoverySteps(probs []problem, target, extName string, idk *idKind, now tim
 			step{Kind: "check", Title: "Find the cloud resource in the provider's console or CLI. If it exists, external-name must be its name (or ID). If it does not exist, removing the lock lets the provider carry on: create it again, or finish a pending delete."},
 			step{Kind: "check", Title: "If a composition or GitOps tool sets external-name on this object, make sure it sets the same value, or it will undo the next step."},
 		)
+		steps = append(steps, lookupHints(rec)...)
 		// Providers ignore changes to the external-create-* annotations, so
 		// removing the lock alone does not trigger a reconcile. The extra
 		// annotation does.
@@ -191,9 +189,22 @@ func recoverySteps(probs []problem, target, extName string, idk *idKind, now tim
 		}
 		if extName == "" {
 			annotate.Kind = "check"
-			annotate.Title = fmt.Sprintf("Point Crossplane at the existing resource and remove the create lock. This kind needs the full ID (starting with %s) as external-name; pass it with --external-name.", idk.IDPrefix)
+			annotate.Title = "Point Crossplane at the existing resource and remove the create lock."
+			if rec != nil {
+				annotate.Title += fmt.Sprintf(" This kind is %s", rec.Identity)
+				if rec.WedgeReason != "" {
+					annotate.Title += "; " + rec.WedgeReason
+				}
+				annotate.Title += ". Look it up in the cloud and pass the value with --external-name."
+			} else {
+				annotate.Title += " Pass the real external-name with --external-name."
+			}
+			placeholder := "<external-name>"
+			if rec != nil && rec.Identity == "provider-generated" {
+				placeholder = "<full ID>"
+			}
 			annotate.Cmd = fmt.Sprintf("kubectl annotate %s %s %s- %s- %s=%s --overwrite",
-				target, shq(annExtName+"=<full ID>"), annFailed, annPending, annNudge, stamp)
+				target, shq(annExtName+"="+placeholder), annFailed, annPending, annNudge, stamp)
 			annotate.Patch = ""
 		}
 		steps = append(steps, annotate, step{Kind: "check",
@@ -224,4 +235,27 @@ func recoverySteps(probs []problem, target, extName string, idk *idKind, now tim
 		})
 	}
 	return steps
+}
+
+// lookupHints lists concrete ways to find the cloud resource for this kind.
+// They are printed only, never run.
+func lookupHints(rec *record) []step {
+	if rec == nil {
+		return nil
+	}
+	switch {
+	case rec.TerraformType == "aws_subnet":
+		return []step{{Kind: "check",
+			Title: "Look the subnet up in the AWS CLI:",
+			Cmd:   "aws ec2 describe-subnets --region <region> --filters Name=vpc-id,Values=<vpc-id> Name=cidr-block,Values=<cidr> --query 'Subnets[].SubnetId' --output text"}}
+	case rec.Provider == "provider-upjet-azure":
+		return []step{{Kind: "check",
+			Title: "Look the resource up in Azure:",
+			Cmd:   "az resource list --name <name> --query '[].id' -o tsv"}}
+	case rec.TerraformType == "aws_network_acl_rule":
+		return []step{{Kind: "check",
+			Title: "Compute the rule's cloud ID offline:",
+			Cmd:   "crossplane-doctor hashid nacl-rule --nacl <acl-id> --rule <number> --egress=<true|false> --protocol <protocol as written in the MR>"}}
+	}
+	return nil
 }

@@ -12,7 +12,7 @@ Sooner or later a managed resource hangs. `kubectl get managed` shows it `READY 
 
 Fixing these by hand means reading annotations, checking the cloud console, editing annotations and, as a last resort, removing finalizers. Getting that last step wrong leaves an orphaned cloud resource that nobody manages and that keeps costing money.
 
-The structural fix for the second case is to set `crossplane.io/external-name` in the Composition from the same field that sets the name, so it never depends on the provider reading it back. That works for most kinds, but not all: some kinds use a full resource ID as external-name (the Azure `LinuxFunctionApp` and `LinuxWebAppSlot` kinds, for example), and a bare-name pin breaks them. `crossplane-doctor lint` knows the difference.
+The structural fix for the second case is to set `crossplane.io/external-name` in the Composition from the same field that sets the name, so it never depends on the provider reading it back. That works for most kinds, but not all: some kinds use a full resource ID as external-name (the Azure `LinuxFunctionApp` and `LinuxWebAppSlot` kinds, for example), and a bare-name pin breaks them; some kinds take a name the cloud assigns, and any pin is wrong. `crossplane-doctor lint` knows the difference: it carries an identity dataset for the upjet providers (see [Identity data](#identity-data)).
 
 ## Install
 
@@ -69,7 +69,7 @@ xdoc scan
 
 ## Commands
 
-Exit codes for all three: 0 nothing found, 1 findings, 2 error.
+Exit codes for all commands: 0 nothing found, 1 findings (and an ambiguous `explain` match), 2 error.
 
 ### lint
 
@@ -83,17 +83,18 @@ Reads every `.yaml`/`.yml` file under the path (or stdin with `-`) and checks:
 - Compositions in the older Resources mode;
 - rendered managed resources, so you can pipe in `crossplane render` output.
 
-For each composed resource of a provider listed in [`exceptions.yaml`](exceptions.yaml) it reports a missing external-name pin, and for ID-format kinds a pin that doesn't produce a full ID. Example from the test fixtures in this repo:
+For each composed resource in the [identity dataset](#identity-data) it reports a missing external-name pin, a pin that can never be the real ID, or a full ID where the kind takes a bare name. Example from the test fixtures in this repo:
 
 ```text
 $ crossplane-doctor lint testdata/
 note: pipeline steps using other functions were not checked: function-go-templating (1)
-testdata/bad/compositions.yaml: Composition webapp step "resources" resource "storage" (Account): crossplane.io/external-name is not pinned; a create that is slow to report back can leave it empty, the next reconcile creates again and the resource wedges with external-create-failed. Patch it from the same field that sets the name.
-testdata/bad/compositions.yaml: Composition webapp step "resources" resource "app" (LinuxFunctionApp): external-name is pinned to a plain field copy but this kind needs a full ID starting with "/subscriptions/" (provider-generated in provider-upjet-azure (IdentifierFromProvider); external-name is the full ARM resource ID, a bare name breaks every Observe after create). Build the ID with CombineFromComposite, or drop the pin.
+testdata/bad/compositions.yaml: Composition webapp step "resources" resource "storage" (Account): crossplane.io/external-name is not pinned; a create that is slow to report back can leave it empty, the next reconcile creates again and the resource wedges with external-create-failed. Patch it from the same field that sets the name. (external-name is name)
+testdata/bad/compositions.yaml: Composition webapp step "resources" resource "app" (LinuxFunctionApp): external-name is pinned to a plain field copy but this kind needs a full ID starting with "/subscriptions/" (the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud). Build the ID with CombineFromComposite, or drop the pin.
+testdata/bad/compositions.yaml: Composition webapp step "resources" resource "subnet" (Subnet): external-name of Subnet is assigned by the cloud (IdentifierFromProvider); a pinned value is never the real ID. Remove the pin.
+testdata/bad/compositions.yaml: Composition webapp step "resources" resource "webapp" (LinuxWebApp): this kind takes the bare name as external-name; the provider builds the full ID from template /subscriptions/{subscriptionId}/resourceGroups/{resource_group_name}/providers/Microsoft.Web/sites/{name}. Pin the bare value.
 testdata/bad/compositions.yaml: Composition legacy-network resource "vnet" (VirtualNetwork): crossplane.io/external-name is not pinned; ...
-testdata/rendered.yaml: db (FlexibleServerDatabase): crossplane.io/external-name is not pinned; ...
 
-4 external-name problem(s) found
+7 external-name problem(s) found
 ```
 
 A pin that passes looks like this:
@@ -209,12 +210,53 @@ A few seconds later the provider had deleted the resource and removed its own fi
 
 `fix` never calls a cloud API. The `[check]` steps are yours to do.
 
+### explain
+
+```sh
+crossplane-doctor explain <Kind|group/Kind|terraform_type> [-o json]
+```
+
+Prints everything the identity dataset knows about a kind — how its external-name is derived, whether pinning it helps, known upstream issues — and ends with one advice line. Offline, no cluster needed. The argument is matched case-insensitively against kinds and Terraform types in all three providers; `group/Kind` restricts it to one provider. `-o json` prints the raw record.
+
+```text
+$ crossplane-doctor explain LinuxWebApp
+LinuxWebApp (web.azure.upbound.io, web.azure.m.upbound.io) = azurerm_linux_web_app, provider-upjet-azure v3.0.0
+identity:        templated
+external-name:   name
+ID template:     /subscriptions/{subscriptionId}/resourceGroups/{resource_group_name}/providers/Microsoft.Web/sites/{name}
+pinnable:        yes
+wedge risk:      low
+known issues:    https://github.com/crossplane-contrib/provider-upjet-azure/issues/1202 (closed)
+upstream rule:   TemplatedStringAsIdentifier("name", ...)
+
+Pin it in the composition from the same field that sets the name.
+```
+
+A bare `Kind` can exist in more than one provider (try `explain Cluster`); then it lists the matches as `group/Kind (terraformType)` and exits 1.
+
+### hashid nacl-rule
+
+```sh
+crossplane-doctor hashid nacl-rule --nacl ID --rule N --egress=true|false --protocol P
+```
+
+Computes a cloud ID that a Terraform provider derives by hashing instead of reading back. For a network ACL rule that is `nacl-` plus the CRC-32 of `<nacl-id>-<rule-number>-<egress>-<protocol>-`, exactly as the Terraform AWS provider formats it. Use it when a wedged rule needs its external-name:
+
+```text
+$ crossplane-doctor hashid nacl-rule --nacl acl-0fe2a88c9076d3be6 --rule 100 --egress=false --protocol=-1
+nacl-989123708
+```
+
+`--protocol` is the protocol as configured (`-1`, `tcp`, `6`, ...); the string matters.
+
 ## The recovery steps explained
 
 **Locked by `external-create-failed` or `external-create-pending`.** Look in the cloud console or CLI first.
 
-- If the cloud resource exists, `crossplane.io/external-name` must hold its name (or, for ID-format kinds, its full ID). `fix` takes the current annotation, then `spec.forProvider.name`, then `metadata.name`, which is right for most providers whose external-name is the resource name. Pass `--external-name` when that guess is wrong. For ID-format kinds listed in `exceptions.yaml` it doesn't guess: you have to pass the full ID.
+- If the cloud resource exists, `crossplane.io/external-name` must hold its name (or, for ID-format kinds, its full ID). `fix` takes the current annotation, then `spec.forProvider.name`, then `metadata.name`, which is right for most providers whose external-name is the resource name. Pass `--external-name` when that guess is wrong. For provider-generated kinds (the identity dataset says the cloud assigns the ID) it doesn't guess: you have to pass the real name or ID. `fix` prints lookup hints for the kinds it knows how to find (subnets, Azure resources, NACL rules) and the known upstream issues for the kind.
 - If it doesn't exist, removing the lock lets the provider create it, or finish a delete.
+
+Pinning external-name does not stop the external-create-pending lock: none of the upjet providers enables deterministic external names (upjet#681). Pinning only protects against the lost-external-name case; a create that never records its result still wedges and still needs `fix`.
 
 The apply step sets external-name, removes both lock annotations and adds `crossplane-doctor/unwedged-at`. That last annotation matters: providers ignore changes to the `external-create-*` annotations, so removing the lock alone doesn't trigger a reconcile, and a locked resource isn't requeued on its own. On the test cluster, removing the pending annotation left the resource sitting there until another annotation changed.
 
@@ -247,9 +289,18 @@ This needs the RBAC manager, which the Crossplane Helm chart deploys by default.
 
 Checked on a k3d cluster with Crossplane 2.5 and provider-nop: the ServiceAccount could list both nop resource types and CRDs, `kubectl auth can-i list secrets --as=system:serviceaccount:crossplane-system:crossplane-doctor -A` returned `no`, `scan` as that account found the stuck resources, and `fix` got `forbidden`.
 
-## Adding exception kinds
+## Identity data
 
-[`exceptions.yaml`](exceptions.yaml) lists the providers `lint` checks and the kinds in them whose external-name isn't a plain name:
+The binary embeds an identity dataset for the upjet Azure, AWS and GCP providers: 2292 resource kinds with how each one derives its external-name, whether that value is pinnable, the ID template the provider builds, the wedge risk when the ID is lost, and known upstream issues. It comes from [crossplane-external-names](https://github.com/efekaya-devops/crossplane-external-names) commit `26582e6` (see [`dataset/SOURCE`](dataset/SOURCE)). `lint`, `scan`, `fix` and `explain` all use it.
+
+`lint` reports four things, in this order of confidence:
+
+- **provider-generated** kinds (`RoleAssignment`, `Subnet`, ...): on AWS and GCP any pin is an error, because the cloud assigns the ID and a pinned value is never the real one. On Azure the kind still needs a pin, but a full ID starting with `/subscriptions/` — a bare name breaks every Observe.
+- **name / parameter / templated** kinds that are pinnable: no pin gets the "not pinned" warning; a pin starting with `/subscriptions/`, `arn:` or `projects/` is an error, because these kinds take the bare name and the provider builds the full ID from its template.
+- **not pinnable / computed / custom** kinds: no finding. Zero false positives matters more than coverage.
+- **kinds not in the dataset**: no finding.
+
+To lint a provider the dataset does not cover — or to change a rule for one kind — pass `--exceptions my-exceptions.yaml` to `lint`. Entries in that file are checked first and override the dataset for the kinds they list:
 
 ```yaml
 providers:
@@ -262,13 +313,11 @@ providers:
         why: GUID assigned by Azure
 ```
 
-To cover another provider, add an entry with its API group and its ID-format kinds, then rebuild. To try a list without rebuilding, pass it with `--exceptions my-exceptions.yaml`. Check the provider's external-name configuration for each kind; don't assume. A pull request with a new provider is welcome.
-
 ## Limits
 
 - `lint` reads patch-and-transform only. Steps that use other functions (go-templating, KCL and so on) are counted in a note and not checked. For those, lint the output of `crossplane render`.
-- The ID check is a heuristic: a pin passes when its literal value or format string starts with `idPrefix`. A pin copied from a field that already holds the full ID is reported anyway.
-- Providers that aren't listed in `exceptions.yaml` aren't linted at all, since their external-name formats vary too much to guess.
+- The ID check is a heuristic: a pin passes when its literal value or format string starts with the expected prefix. A pin copied from a field that already holds the full ID is reported anyway.
+- Providers that aren't in the dataset aren't linted at all, since their external-name formats vary too much to guess. Use `--exceptions` to cover one.
 - `scan` lists every managed resource type once per run. On clusters with very many resources that is a lot of API calls; there is no paging or caching.
 - `fix` guesses the external-name from the object. Check it against the cloud before you `--apply`.
 - Tested against Crossplane 2.5 with provider-nop on k3d, and with unit tests. Not tested against a real cloud provider in this repo.
