@@ -114,8 +114,10 @@ func cmdLint(args []string) int {
 	format := fs.String("o", "text", "output format: text, github (workflow annotations) or sarif (code scanning)")
 	baselineFileFlag := fs.String("baseline", "", "ignore the findings recorded in this file; only new ones count")
 	writeBase := fs.String("write-baseline", "", "record the current findings in this file, then exit 0")
-	doFix := fs.Bool("fix", false, "show a diff that pins the unpinned external-names (nothing is written)")
-	doWrite := fs.Bool("write", false, "with --fix: apply the changes to the files")
+	doDiff := fs.Bool("diff", false, "show a diff that pins the unpinned external-names (nothing is written)")
+	doFix := fs.Bool("fix", false, "fix the unpinned external-names in the files; shows the diff, add --apply to write it")
+	doApply := fs.Bool("apply", false, "with --fix: write the changes to the files")
+	doWriteOld := fs.Bool("write", false, "same as --apply (older name)")
 	doRender := fs.Bool("render", false, "also render the Compositions lint cannot read, with crossplane render (needs the crossplane CLI and Docker)")
 	envFile := fs.String("env", "", "with --render: an EnvironmentConfig file to use instead of the ones found")
 	fromCluster := fs.Bool("cluster", false, "check the Compositions installed in the cluster instead of files")
@@ -124,9 +126,15 @@ func cmdLint(args []string) int {
 	if err == nil && *doRender && (*fromCluster || (len(pos) == 1 && pos[0] == "-")) {
 		err = errors.New("--render works on a directory, not with --cluster or stdin")
 	}
+	doWrite := doApply
+	*doWrite = *doApply || *doWriteOld
 	if err == nil && *doWrite && !*doFix {
-		err = errors.New("--write only works together with --fix")
+		err = errors.New("--apply only works together with --fix (to look first, use --diff)")
 	}
+	if err == nil && *doWrite && *doDiff {
+		err = errors.New("--diff only shows the diff; to write the changes use --fix --apply")
+	}
+	*doFix = *doFix || *doDiff
 	if err != nil || len(pos) > 1 || (*fromCluster && len(pos) != 0) {
 		return badUsage("lint", errOr(err, "lint takes one path (a directory, a file, or - for stdin), or --cluster, not both"))
 	}
@@ -141,13 +149,13 @@ func cmdLint(args []string) int {
 		}
 		switch {
 		case *fromCluster:
-			fmt.Fprintln(os.Stderr, "error: --fix edits files, and installed Compositions must never be edited; use it on the files in Git")
+			fmt.Fprintln(os.Stderr, "error: --diff and --fix edit files, and installed Compositions must never be edited; use them on the files in Git")
 			return 2
 		case *doRender:
-			fmt.Fprintln(os.Stderr, "error: --fix works on the files, not together with --render")
+			fmt.Fprintln(os.Stderr, "error: --diff and --fix work on the files, not together with --render")
 			return 2
 		case *doWrite && path == "-":
-			fmt.Fprintln(os.Stderr, "error: --write needs files; stdin has none to write (--fix alone prints the diff)")
+			fmt.Fprintln(os.Stderr, "error: --apply needs files; stdin has none to write (--diff prints the diff)")
 			return 2
 		}
 		return runFix(path, ex, lintOptions{Exclude: excludes, NoGitignore: *noGitignore}, *doWrite)

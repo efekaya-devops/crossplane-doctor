@@ -93,7 +93,7 @@ func composes(fn string) bool {
 var ruleHelp = map[string][2]string{
 	"unpinned": {
 		"a create that is slow to report back can leave external-name empty; the next reconcile then creates again and the resource wedges with external-create-failed",
-		"patch crossplane.io/external-name from the same field that sets the name. `lint --fix` can do it for you.",
+		"patch crossplane.io/external-name from the same field that sets the name. `lint --diff` shows the fix, `lint --fix --apply` writes it.",
 	},
 	"pinned-cloud-id": {
 		"the cloud assigns this kind's ID, so a pinned value is never the real one",

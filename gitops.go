@@ -102,7 +102,7 @@ func printOrigin(w io.Writer, st style, o origin, rec *record) {
 			fmt.Fprintln(w, wrap(fmt.Sprintf("%s (%s) manages this object: a live change can be reverted. Fix live first, then in Git.", o.Tool, o.App), st.yellow("!")+" ", "  ", width))
 		}
 		if o.Composition != "" && (rec == nil || rec.Pinnable) {
-			fmt.Fprintln(w, wrap("Built by Composition "+o.Composition+". To stop it happening again, fix it in Git too: "+progName()+" lint --fix", "  ", "  ", width))
+			fmt.Fprintln(w, wrap("Built by Composition "+o.Composition+". To stop it happening again, fix it in Git too: "+progName()+" lint --diff", "  ", "  ", width))
 		}
 		return
 	}
@@ -119,7 +119,7 @@ func printOrigin(w io.Writer, st style, o origin, rec *record) {
 		if rec != nil && !rec.Pinnable {
 			fmt.Fprintln(w, wrap("This kind's ID is assigned by the cloud, so it cannot be pinned in Git: the live annotation is the only place for it.", "  - ", "    ", width))
 		} else {
-			fmt.Fprintln(w, wrap("To stop it happening again, fix it in Git too: in the repo that holds that Composition, run "+progName()+" lint --fix, and merge. Fix live first; the pin writes the same name the provider used, so the two agree.", "  - ", "    ", width))
+			fmt.Fprintln(w, wrap("To stop it happening again, fix it in Git too: in the repo that holds that Composition, run "+progName()+" lint --diff to see it, lint --fix --apply to write it, and merge. Fix live first; the pin writes the same name the provider used, so the two agree.", "  - ", "    ", width))
 		}
 	}
 }

@@ -600,7 +600,7 @@ func runFix(path string, ex exceptions, opts lintOptions, write bool) int {
 			printLintReport(os.Stdout, st, leftover, nil, linted, false)
 		}
 		if fixable > 0 {
-			fmt.Fprintln(os.Stdout, "\nDry run: nothing was written. Add --write to apply the changes.")
+			fmt.Fprintln(os.Stdout, "\nNothing was written. To apply these changes run: "+progName()+" lint --fix --apply")
 		}
 		if fixable+len(leftover)+suggestions > 0 {
 			return 1

@@ -175,7 +175,8 @@ Exit codes: 0 done or nothing to do, 1 (with --file) some entries still need an 
 
 Usage: {p} lint [--exceptions FILE] [<dir|file|->]
        {p} lint --render [-v] [--env FILE] [<dir>]
-       {p} lint --fix [--write] [<dir|file|->]
+       {p} lint --diff [<dir|file|->]
+       {p} lint --fix --apply [<dir|file|->]
        {p} lint --cluster [--context NAME]
 
 Checks every composed resource of a provider the identity dataset covers. It
@@ -212,10 +213,10 @@ Flags:
                        (for code scanning)
   --baseline FILE      ignore the findings recorded in FILE, so only new ones fail the build
   --write-baseline FILE  record the current findings in FILE and exit 0
-  --fix                show a diff that pins the unpinned external-names. Only "external-name
+  --diff               show a diff that pins the unpinned external-names. Only "external-name
                        is not pinned" on kinds that can be pinned is fixed, in files, never
                        in a cluster. Nothing is written
-  --write              with --fix: apply the changes to the files
+  --fix --apply        write those changes to the files (--fix alone shows the diff)
   -v                   with --render: list every rendered Composition
   --allow-empty        exit 0 even when nothing could be checked
   --render             also render the Compositions lint cannot read (function-go-templating
@@ -242,8 +243,8 @@ Examples:
   {p} lint --render
 
   # fix the unpinned names: look at the diff, then apply it
-  {p} lint --fix
-  {p} lint --fix --write
+  {p} lint --diff
+  {p} lint --fix --apply
 
   # in CI: annotations on the pull request, and only new findings fail
   {p} lint --write-baseline xdoc-baseline.json      # once, commit the file
@@ -261,7 +262,7 @@ Examples:
   # in CI: a non-zero exit code fails the job
   {p} lint compositions/ || exit 1
 
---fix details: for a resource with exactly one patch that writes metadata.name it
+--diff and --fix details: for a resource with exactly one patch that writes metadata.name it
 inserts a copy of that patch right after it, writing to the external-name
 annotation. With no name patch but a literal base metadata.name it adds the
 annotation to base. Several name patches, or no deterministic name, are reported
@@ -269,8 +270,8 @@ as "not fixable". Steps run by other functions (go-templating) are never edited,
 you get a suggestion. The file is changed by inserting lines only: comments, key
 order, blank lines and line endings stay. Each edited file is parsed again and
 must differ only by the added pin, or it is not written. Running it twice
-changes nothing. Exit codes with --fix: dry run 0 clean, 1 something to fix or
-left over; with --write 0 nothing left, 1 findings remain, 2 error.
+changes nothing. Exit codes: --diff 0 clean, 1 something to fix or
+left over; with --fix --apply 0 nothing left, 1 findings remain, 2 error.
 
 Exit codes: 0 no problems, 1 problems found, 2 error, a Composition that could
 not be rendered, or nothing could be checked (--allow-empty exits 0 for that).
