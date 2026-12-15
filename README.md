@@ -87,6 +87,54 @@ xdoc scan
 
 `scan` and `fix` use your current kubeconfig context, like kubectl. Pass `--context` to pick another one. `fix` prints the cluster address before it does anything.
 
+## Workflows
+
+In the order you need them. Short names (`xdoc`) are in [A shorter name](#a-shorter-name).
+
+### 1. Before you deploy: check your Compositions
+
+```sh
+crossplane-doctor lint                  # files in the current directory
+crossplane-doctor lint --render         # also the templated ones (needs the crossplane CLI and Docker)
+crossplane-doctor lint --fix            # a diff of the fixes, nothing is written
+crossplane-doctor lint --fix --write    # apply them, then commit and open a PR
+```
+
+To accept a finding on purpose, put `# xdoc:ignore <rule> -- <reason>` inside the resource.
+
+### 2. Something is stuck: find it
+
+```sh
+crossplane-doctor scan                  # what is stuck, and why
+crossplane-doctor explain <Kind>        # can it be pinned? how is its name made?
+```
+
+### 3. Unstick one resource
+
+```sh
+crossplane-doctor fix <kind>/<name>                                  # dry run: the steps
+crossplane-doctor fix <kind>/<name> --external-name <ID> --apply     # do them
+```
+
+If the cloud assigns the ID (`explain` says provider-generated), look it up in the cloud first. The dry run prints the command. Finalizers are only removed with `--remove-finalizers`, and only when the cloud resource is gone.
+
+### 4. Unstick many at once
+
+```sh
+crossplane-doctor scan --write-plan plan.yaml     # add --kind, -n, --problem, --match to narrow it
+$EDITOR plan.yaml                                 # delete entries, fill in names
+crossplane-doctor fix --file plan.yaml            # dry run
+crossplane-doctor fix --file plan.yaml --apply
+```
+
+### 5. Make it permanent
+
+Run step 1 on the Composition that built the resource, and merge the change. The pin writes the same name the provider used, so Git and the cluster agree and it can't wedge this way again. Kinds whose ID the cloud assigns can't be pinned: for those, step 3 is the only fix.
+
+### Without admin rights
+
+`scan -n <namespace>` reads one namespace. Give the plan file from step 4 to someone who can patch. See [Permissions](#permissions).
+
 ## Commands
 
 Every command has built-in help with a description, its flags and examples: `crossplane-doctor help <command>` (or `<command> --help`). With no arguments you get the overview.
