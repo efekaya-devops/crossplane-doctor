@@ -7,7 +7,11 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
+	"path"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -74,6 +78,10 @@ func (ex exceptions) lookup(apiVersion, kind string) (bool, *idKind) {
 
 type lintFinding struct {
 	File, Where, Kind, Msg string
+	// For the human report: where it is, and the finding in parts.
+	Comp, Step, Res string
+	Prob            *pinProblem
+	Maybe           bool // a template was not analysed; check by hand
 }
 
 func (f lintFinding) String() string {
@@ -87,9 +95,22 @@ const fileSkip = "file: "
 // linted counts the composed resources of known providers checked so far.
 var linted int
 
+// lintOptions says which files lintPathOpts leaves out.
+type lintOptions struct {
+	Exclude     []string // globs, matched against the path under the directory and each of its parts
+	NoGitignore bool     // also check files that .gitignore lists
+}
+
+// lintIgnored counts the files left out by .gitignore or --exclude.
+var lintIgnored int
+
 // lintPath checks every YAML file under path ("-" reads stdin). skipped holds
 // the function name of every pipeline step it could not check.
-func lintPath(path string, ex exceptions) (findings []lintFinding, skipped []string, err error) {
+func lintPath(path string, ex exceptions) ([]lintFinding, []string, error) {
+	return lintPathOpts(path, ex, lintOptions{})
+}
+
+func lintPathOpts(path string, ex exceptions, opts lintOptions) (findings []lintFinding, skipped []string, err error) {
 	check := func(name string, r io.Reader) error {
 		f, n, err := lintStream(name, r, ex)
 		findings, skipped = append(findings, f...), append(skipped, n...)
@@ -102,29 +123,138 @@ func lintPath(path string, ex exceptions) (findings []lintFinding, skipped []str
 	if serr != nil {
 		return nil, nil, serr
 	}
-	err = filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		if ext := filepath.Ext(p); ext != ".yaml" && ext != ".yml" {
-			return nil
-		}
+	var files []string
+	if info.IsDir() {
+		files = yamlFiles(path, opts)
+	} else {
+		files = []string{path}
+	}
+	for _, p := range files {
 		f, err := os.Open(p)
 		if err != nil {
-			return err
+			return findings, skipped, err
 		}
-		defer f.Close()
-		if err := check(p, f); err != nil {
+		cerr := check(p, f)
+		f.Close()
+		if cerr != nil {
 			if !info.IsDir() {
-				return err
+				return findings, skipped, cerr
 			}
 			// Helm templates and other non-YAML files live next to
 			// compositions; report them but keep going.
-			skipped = append(skipped, fileSkip+err.Error())
+			skipped = append(skipped, fileSkip+cerr.Error())
 		}
+	}
+	return findings, skipped, nil
+}
+
+// yamlFiles lists the .yaml/.yml files under dir. Inside a git work tree it
+// leaves out what .gitignore lists (git ls-files), unless opts.NoGitignore.
+func yamlFiles(dir string, opts lintOptions) []string {
+	isYAML := func(p string) bool { ext := filepath.Ext(p); return ext == ".yaml" || ext == ".yml" }
+	var rels []string
+	gitOK := false
+	if !opts.NoGitignore {
+		if out, err := exec.Command("git", "-C", dir, "ls-files", "-co", "--exclude-standard", "-z", "--", ".").Output(); err == nil {
+			gitOK = true
+			for _, r := range strings.Split(string(out), "\x00") {
+				if r != "" && isYAML(r) {
+					rels = append(rels, r)
+				}
+			}
+		}
+	}
+	all := func() []string { // every YAML file, ignoring .gitignore
+		var out []string
+		filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if d.IsDir() && d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			if !d.IsDir() && isYAML(p) {
+				rel, _ := filepath.Rel(dir, p)
+				out = append(out, rel)
+			}
+			return nil
+		})
+		return out
+	}
+	if !gitOK {
+		rels = all()
+	} else {
+		lintIgnored += len(all()) - len(rels)
+	}
+	var files []string
+	for _, r := range rels {
+		if matchExclude(opts.Exclude, r) {
+			lintIgnored++
+			continue
+		}
+		files = append(files, filepath.Join(dir, r))
+	}
+	slices.Sort(files)
+	return files
+}
+
+// matchExclude reports whether rel (a path under the linted directory) matches
+// any glob, as a whole, by its file name, or through one of its directories.
+func matchExclude(globs []string, rel string) bool {
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	for _, g := range globs {
+		g = strings.TrimSuffix(filepath.ToSlash(g), "/")
+		for i, part := range parts {
+			if ok, _ := path.Match(g, strings.Join(parts[:i+1], "/")); ok {
+				return true
+			}
+			if ok, _ := path.Match(g, part); ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+var (
+	tmplAPIVersion = regexp.MustCompile(`(?m)^\s*apiVersion:\s*["']?([A-Za-z0-9.\-]+/[A-Za-z0-9]+)["']?\s*$`)
+	tmplKind       = regexp.MustCompile(`(?m)^\s*kind:\s*["']?([A-Za-z0-9]+)["']?\s*$`)
+)
+
+// templateMaybes looks at a function-go-templating step's template text for
+// managed resources of known kinds that never mention an external-name
+// annotation. The template is not analysed, so these are possible problems.
+func templateMaybes(file, comp, step string, input map[string]interface{}) []lintFinding {
+	tmpl, _, _ := unstructured.NestedString(input, "inline", "template")
+	if tmpl == "" {
 		return nil
-	})
-	return findings, skipped, err
+	}
+	locs := tmplAPIVersion.FindAllStringSubmatchIndex(tmpl, -1)
+	var out []lintFinding
+	seen := map[string]bool{}
+	for i, loc := range locs {
+		end := len(tmpl)
+		if i+1 < len(locs) {
+			end = locs[i+1][0]
+		}
+		chunk := tmpl[loc[0]:end]
+		km := tmplKind.FindStringSubmatch(chunk)
+		if km == nil {
+			continue
+		}
+		api := tmpl[loc[2]:loc[3]]
+		rec, ok := lookupRecord(api, km[1])
+		if !ok || !rec.Pinnable || rec.Identity == "provider-generated" || seen[api+km[1]] {
+			continue
+		}
+		if strings.Contains(chunk, "crossplane.io/external-name") {
+			continue
+		}
+		seen[api+km[1]] = true
+		out = append(out, lintFinding{File: file, Kind: km[1], Comp: comp, Step: step, Maybe: true,
+			Msg: fmt.Sprintf("%s in a go-templating step has no crossplane.io/external-name (template not analysed)", km[1])})
+	}
+	return out
 }
 
 func lintStream(file string, r io.Reader, ex exceptions) (findings []lintFinding, skipped []string, err error) {
@@ -155,14 +285,14 @@ func lintStream(file string, r io.Reader, ex exceptions) (findings []lintFinding
 		if has && ann != "" {
 			pin = []string{ann}
 		}
-		if f := checkPin(u.GetAPIVersion(), u.GetKind(), pin, ex); f != "" {
-			findings = append(findings, lintFinding{file, name, u.GetKind(), f})
+		if p := checkPinDetail(u.GetAPIVersion(), u.GetKind(), pin, ex); p != nil {
+			findings = append(findings, lintFinding{File: file, Where: name, Kind: u.GetKind(), Msg: p.Text, Res: name, Prob: p})
 		}
 	}
 }
 
 func lintComposition(file string, comp unstructured.Unstructured, ex exceptions) (findings []lintFinding, skipped []string) {
-	check := func(where string, input map[string]interface{}) {
+	check := func(where, stepName string, input map[string]interface{}) {
 		resources, _, _ := unstructured.NestedSlice(input, "resources")
 		sets, _, _ := unstructured.NestedSlice(input, "patchSets")
 		for _, r := range resources {
@@ -173,8 +303,9 @@ func lintComposition(file string, comp unstructured.Unstructured, ex exceptions)
 			base, _, _ := unstructured.NestedMap(res, "base")
 			b := unstructured.Unstructured{Object: base}
 			name, _, _ := unstructured.NestedString(res, "name")
-			if f := checkPin(b.GetAPIVersion(), b.GetKind(), pins(res, sets), ex); f != "" {
-				findings = append(findings, lintFinding{file, fmt.Sprintf("%s resource %q", where, name), b.GetKind(), f})
+			if p := checkPinDetail(b.GetAPIVersion(), b.GetKind(), pins(res, sets), ex); p != nil {
+				findings = append(findings, lintFinding{File: file, Where: fmt.Sprintf("%s resource %q", where, name), Kind: b.GetKind(), Msg: p.Text,
+					Comp: comp.GetName(), Step: stepName, Res: name, Prob: p})
 			}
 		}
 	}
@@ -182,7 +313,7 @@ func lintComposition(file string, comp unstructured.Unstructured, ex exceptions)
 	where := "Composition " + comp.GetName()
 	// Legacy (Crossplane v1) Resources mode.
 	if _, ok, _ := unstructured.NestedSlice(comp.Object, "spec", "resources"); ok {
-		check(where, comp.Object["spec"].(map[string]interface{}))
+		check(where, "", comp.Object["spec"].(map[string]interface{}))
 	}
 	steps, _, _ := unstructured.NestedSlice(comp.Object, "spec", "pipeline")
 	for _, s := range steps {
@@ -196,10 +327,13 @@ func lintComposition(file string, comp unstructured.Unstructured, ex exceptions)
 			if len(input) > 0 { // steps without input (auto-ready) compose nothing
 				fn, _, _ := unstructured.NestedString(step, "functionRef", "name")
 				skipped = append(skipped, fn)
+				if strings.Contains(fn, "go-templating") {
+					findings = append(findings, templateMaybes(file, comp.GetName(), stepName, input)...)
+				}
 			}
 			continue
 		}
-		check(fmt.Sprintf("%s step %q", where, stepName), input)
+		check(fmt.Sprintf("%s step %q", where, stepName), stepName, input)
 	}
 	return findings, skipped
 }
@@ -250,10 +384,40 @@ func pins(res map[string]interface{}, sets []interface{}) []string {
 	return out
 }
 
+// pinProblem is one finding, in the one-line form (Text, for CI logs and
+// tests) and in parts for the human report.
+type pinProblem struct{ Text, What, Why, Fix string }
+
+const notPinnedWhy = "a create that is slow to report back can leave it empty; the next reconcile creates again and the resource wedges with external-create-failed"
+
+func notPinnedProblem(text, field string) *pinProblem {
+	fix := "Patch crossplane.io/external-name from the same field that sets the name."
+	if field != "" {
+		fix = "Patch crossplane.io/external-name from the same field that sets the name (external-name is " + field + ")."
+	}
+	return &pinProblem{text, "external-name is not pinned", notPinnedWhy, fix}
+}
+
+func needsFullID(pin, prefix, why string) *pinProblem {
+	return &pinProblem{
+		Text: fmt.Sprintf("external-name is pinned to %s but this kind needs a full ID starting with %q (%s). Build the ID with CombineFromComposite, or drop the pin.", pinText(pin), prefix, why),
+		What: fmt.Sprintf("external-name is pinned to %s, but this kind needs a full ID starting with %q", pinText(pin), prefix),
+		Why:  why,
+		Fix:  "Build the ID with CombineFromComposite, or drop the pin.",
+	}
+}
+
 // checkPin returns a problem description, or "" when the pins are fine.
-// The identity dataset is the source of truth; --exceptions entries override
-// it for the kinds they list.
 func checkPin(apiVersion, kind string, pins []string, ex exceptions) string {
+	if p := checkPinDetail(apiVersion, kind, pins, ex); p != nil {
+		return p.Text
+	}
+	return ""
+}
+
+// checkPinDetail is checkPin with the finding in parts. The identity dataset
+// is the source of truth; --exceptions entries override it for the kinds they list.
+func checkPinDetail(apiVersion, kind string, pins []string, ex exceptions) *pinProblem {
 	if _, ok := lookupRecord(apiVersion, kind); ok {
 		linted++
 	} else if in, _ := ex.lookup(apiVersion, kind); in {
@@ -263,7 +427,7 @@ func checkPin(apiVersion, kind string, pins []string, ex exceptions) string {
 		switch {
 		case idk == nil:
 			if len(pins) == 0 {
-				return notPinned
+				return notPinnedProblem(notPinned, "")
 			}
 		case idk.IDPrefix != "":
 			for _, p := range pins {
@@ -271,22 +435,22 @@ func checkPin(apiVersion, kind string, pins []string, ex exceptions) string {
 					continue // a format string starting with a placeholder cannot be resolved statically
 				}
 				if !strings.HasPrefix(p, idk.IDPrefix) {
-					return fmt.Sprintf("external-name is pinned to %s but this kind needs a full ID starting with %q (%s). Build the ID with CombineFromComposite, or drop the pin.", pinText(p), idk.IDPrefix, idk.Why)
+					return needsFullID(p, idk.IDPrefix, idk.Why)
 				}
 			}
 		}
-		return ""
+		return nil
 	}
 	rec, ok := lookupRecord(apiVersion, kind)
 	if !ok {
-		return ""
+		return nil
 	}
 	if len(pins) == 0 {
 		// Provider-generated kinds have nothing to pin.
 		if rec.Identity != "provider-generated" && rec.Pinnable {
-			return notPinned + fmt.Sprintf(" (external-name is %s)", rec.ExternalNameIs)
+			return notPinnedProblem(notPinned+fmt.Sprintf(" (external-name is %s)", rec.ExternalNameIs), rec.ExternalNameIs)
 		}
-		return ""
+		return nil
 	}
 	switch rec.Identity {
 	case "provider-generated":
@@ -297,23 +461,33 @@ func checkPin(apiVersion, kind string, pins []string, ex exceptions) string {
 					continue // a format string starting with a placeholder cannot be resolved statically
 				}
 				if !strings.HasPrefix(p, "/subscriptions/") {
-					return fmt.Sprintf("external-name is pinned to %s but this kind needs a full ID starting with %q (%s). Build the ID with CombineFromComposite, or drop the pin.", pinText(p), "/subscriptions/", rec.WedgeReason)
+					return needsFullID(p, "/subscriptions/", rec.WedgeReason)
 				}
 			}
-			return ""
+			return nil
 		}
-		return fmt.Sprintf("external-name of %s is assigned by the cloud (%s); a pinned value is never the real ID. Remove the pin.", kind, rec.UpstreamFunc)
+		return &pinProblem{
+			Text: fmt.Sprintf("external-name of %s is assigned by the cloud (%s); a pinned value is never the real ID. Remove the pin.", kind, rec.UpstreamFunc),
+			What: fmt.Sprintf("external-name of %s is assigned by the cloud (%s)", kind, rec.UpstreamFunc),
+			Why:  "a pinned value is never the real ID",
+			Fix:  "Remove the pin.",
+		}
 	case "name", "parameter", "templated":
 		if !rec.Pinnable {
-			return ""
+			return nil
 		}
 		for _, p := range pins {
 			if strings.HasPrefix(p, "/subscriptions/") || strings.HasPrefix(p, "arn:") || strings.HasPrefix(p, "projects/") {
-				return fmt.Sprintf("this kind takes the bare %s as external-name; the provider builds the full ID from template %s. Pin the bare value.", rec.ExternalNameIs, rec.IDTemplate)
+				return &pinProblem{
+					Text: fmt.Sprintf("this kind takes the bare %s as external-name; the provider builds the full ID from template %s. Pin the bare value.", rec.ExternalNameIs, rec.IDTemplate),
+					What: fmt.Sprintf("this kind takes the bare %s as external-name, but it is pinned to a full ID", rec.ExternalNameIs),
+					Why:  fmt.Sprintf("the provider builds the full ID from template %s", rec.IDTemplate),
+					Fix:  "Pin the bare value.",
+				}
 			}
 		}
 	}
-	return ""
+	return nil
 }
 
 // pinText renders a pin for an error message; "" means a plain field copy.

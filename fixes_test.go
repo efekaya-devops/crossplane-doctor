@@ -141,3 +141,61 @@ func TestClusterErrUnauthorizedIsNotForbidden(t *testing.T) {
 		t.Errorf("forbidden should mention platform-admin rights: %s", msg)
 	}
 }
+
+func TestMatchExclude(t *testing.T) {
+	cases := []struct {
+		globs []string
+		rel   string
+		want  bool
+	}{
+		{[]string{"archive"}, "archive/a.yaml", true},
+		{[]string{"archive"}, "base/archive/a.yaml", true},
+		{[]string{"archive/"}, "archive/sub/a.yaml", true},
+		{[]string{"*-old.yaml"}, "base/x-old.yaml", true},
+		{[]string{"archive"}, "base/a.yaml", false},
+		{nil, "a.yaml", false},
+	}
+	for _, c := range cases {
+		if got := matchExclude(c.globs, c.rel); got != c.want {
+			t.Errorf("matchExclude(%v, %q) = %v, want %v", c.globs, c.rel, got, c.want)
+		}
+	}
+}
+
+func TestTemplateMaybes(t *testing.T) {
+	input := map[string]interface{}{"inline": map[string]interface{}{"template": `
+---
+apiVersion: storage.azure.upbound.io/v1beta1
+kind: Account
+metadata:
+  name: a
+---
+apiVersion: network.azure.upbound.io/v1beta1
+kind: VirtualNetwork
+metadata:
+  name: b
+  annotations:
+    crossplane.io/external-name: b
+`}}
+	got := templateMaybes("f.yaml", "comp", "step", input)
+	if len(got) != 1 || got[0].Kind != "Account" || !got[0].Maybe {
+		t.Errorf("want one maybe for Account, got %+v", got)
+	}
+}
+
+func TestWrapAndReport(t *testing.T) {
+	out := wrap("one two three four five six", "> ", "  ", 14)
+	if out != "> one two\n  three four\n  five six" {
+		t.Errorf("wrap = %q", out)
+	}
+	var b strings.Builder
+	n := printLintReport(&b, style{}, []lintFinding{
+		{File: "a.yaml", Comp: "c", Step: "s", Res: "r", Kind: "Subnet", Prob: &pinProblem{What: "bad", Why: "because", Fix: "do this"}},
+		{File: "a.yaml", Comp: "c", Step: "t", Kind: "Account", Maybe: true, Msg: "Account in a template"},
+	}, []string{"function-go-templating", "function-environment-configs"}, 5)
+	s := b.String()
+	if n != 1 || !strings.Contains(s, "✗ c › s › r (Subnet)") || !strings.Contains(s, "Possible problems") ||
+		!strings.Contains(s, "1 function-go-templating step(s)") || strings.Contains(s, "environment-configs") {
+		t.Errorf("n=%d report:\n%s", n, s)
+	}
+}

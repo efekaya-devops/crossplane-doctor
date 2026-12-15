@@ -176,16 +176,26 @@ reports:
   - a full ID where the kind takes a bare name, or a bare name where it needs
     a full Azure resource ID
 
+What it cannot read: steps of function-go-templating and similar functions build
+resources from templates. It lists how many it skipped, and warns about known
+kinds in a template that never mention an external-name. To cover them fully,
+lint the rendered output (see the last example).
+
 Two ways to say what to check:
   files    a directory (searched recursively), a file, or - for stdin. With no
            argument it checks the current directory. Offline: use it in Git or
-           CI, before a Composition reaches a cluster. Files that are not valid
-           YAML (Helm templates, for example) are skipped with a note.
+           CI, before a Composition reaches a cluster. Files listed in
+           .gitignore, and files that are not valid YAML (Helm templates), are
+           left out with a note.
   cluster  --cluster checks the Compositions installed in the cluster, read-only.
            Needs get and list on Compositions, which are cluster-scoped, so
            usually a platform admin. Checking files needs no permissions.
 
 Flags:
+  --exclude GLOB       leave out files or directories matching GLOB, for example
+                       --exclude archive (repeatable)
+  --no-gitignore       also check files that .gitignore lists (by default, inside a
+                       git work tree, they are left out)
   --cluster            check the installed Compositions instead of files
   --context NAME       with --cluster: kubeconfig context (default: the current one)
   --exceptions FILE    override the identity dataset for the kinds in FILE, for
@@ -194,6 +204,9 @@ Flags:
 Examples:
   # the Compositions in the current directory
   {p} lint
+
+  # a directory, leaving some out
+  {p} lint compositions/ --exclude archive --exclude '*-old.yaml'
 
   # a directory, or one file
   {p} lint compositions/

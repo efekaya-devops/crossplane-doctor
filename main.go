@@ -93,10 +93,19 @@ func fail(err error) int {
 	return 2
 }
 
+// multiFlag collects a repeatable string flag.
+type multiFlag []string
+
+func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
+func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
+
 func cmdLint(args []string) int {
 	fs := flag.NewFlagSet("lint", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	exPath := fs.String("exceptions", "", "override the identity dataset for the kinds it lists (optional)")
+	var excludes multiFlag
+	fs.Var(&excludes, "exclude", "leave out files or directories matching this glob (repeatable)")
+	noGitignore := fs.Bool("no-gitignore", false, "also check files that .gitignore lists")
 	fromCluster := fs.Bool("cluster", false, "check the Compositions installed in the cluster instead of files")
 	kctx := fs.String("context", "", "with --cluster: kubeconfig context (default: current)")
 	pos, err := parse(fs, args)
@@ -119,7 +128,7 @@ func cmdLint(args []string) int {
 		} else {
 			fmt.Fprintln(os.Stderr, "linting the current directory (pass a path to lint another one, or --cluster for the installed Compositions)")
 		}
-		findings, skipped, err = lintPath(path, ex)
+		findings, skipped, err = lintPathOpts(path, ex, lintOptions{Exclude: excludes, NoGitignore: *noGitignore})
 	}
 	var unreadable []string
 	for i := 0; i < len(skipped); {
@@ -133,33 +142,17 @@ func cmdLint(args []string) int {
 	for _, u := range unreadable {
 		fmt.Fprintln(os.Stderr, "note: skipped, not valid YAML:", u)
 	}
-	if len(skipped) > 0 {
-		count := map[string]int{}
-		for _, fn := range skipped {
-			count[fn]++
-		}
-		var parts []string
-		for fn, n := range count {
-			parts = append(parts, fmt.Sprintf("%s (%d)", fn, n))
-		}
-		slices.Sort(parts)
-		fmt.Fprintln(os.Stderr, "note: pipeline steps using other functions were not checked:", strings.Join(parts, ", "))
+	if lintIgnored > 0 {
+		fmt.Fprintf(os.Stderr, "note: left out %d file(s) listed in .gitignore or --exclude (--no-gitignore includes the ignored ones)\n", lintIgnored)
 	}
-	for _, f := range findings {
-		fmt.Println(f)
-	}
+	st := newStyle(os.Stdout)
+	problems := printLintReport(os.Stdout, st, findings, skipped, linted)
 	if err != nil {
 		return fail(err)
 	}
-	if len(findings) > 0 {
-		fmt.Printf("\n%d external-name problem(s) found\n", len(findings))
+	if problems > 0 {
 		return 1
 	}
-	if linted == 0 {
-		fmt.Println("note: found no composed resources of the providers in the identity dataset, so nothing was checked")
-		return 0
-	}
-	fmt.Printf("ok: %d composed resource(s) checked, no external-name problems found\n", linted)
 	return 0
 }
 
@@ -269,6 +262,7 @@ func cmdScan(args []string) int {
 	if pos, err := parse(fs, args); err != nil || len(pos) != 0 {
 		return badUsage("scan", errOr(err, "scan takes no arguments, only flags"))
 	}
+	sty := newStyle(os.Stdout)
 	flt := filter{kind: *kind, ns: *nsFilter, glob: *glob}
 	if *problems != "" {
 		flt.problems = strings.Split(*problems, ",")
@@ -333,9 +327,9 @@ func cmdScan(args []string) int {
 			}
 			target := t.target(u)
 			rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
-			fmt.Println(target)
+			fmt.Println(sty.bold(target))
 			for _, p := range probs {
-				fmt.Printf("  %-15s %s\n", p.Code, p.Detail)
+				fmt.Println(wrap(p.Detail, fmt.Sprintf("  %-15s ", p.Code), strings.Repeat(" ", 18), termWidth()))
 			}
 			en := externalName(u, "", rec)
 			entry := planEntry{Resource: t.gvr.Resource + "." + t.gvr.Group + "/" + u.GetName(), Problems: codes, ExternalName: en}
@@ -351,7 +345,7 @@ func cmdScan(args []string) int {
 			fmt.Println("  recovery (run `" + progName() + " fix " + target + "` for the commands):")
 			for _, s := range recoverySteps(probs, target, externalName(u, "", rec), rec, now) {
 				first, _, _ := strings.Cut(s.Title, ". ")
-				fmt.Printf("    %-12s %s\n", s.Kind, strings.TrimRight(first, ".:"))
+				fmt.Println(wrap(strings.TrimRight(first, ".:"), fmt.Sprintf("    %-12s ", s.Kind), strings.Repeat(" ", 17), termWidth()))
 			}
 			fmt.Println()
 			summary = append(summary, fmt.Sprintf("`%s`: %s", target, strings.Join(codes, ", ")))
@@ -474,22 +468,27 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 
 	target := t.target(u)
 	probs := classify(u, f.now, 0)
-	fmt.Printf("%s (%s)\n", target, f.cluster)
+	sty := newStyle(os.Stdout)
+	fmt.Printf("%s %s\n", sty.bold(target), sty.dim("("+f.cluster.String()+")"))
 	if len(probs) == 0 {
 		fmt.Println("  nothing stuck found")
 		return fixNothing, nil
 	}
 	for _, p := range probs {
-		fmt.Printf("  %-15s %s\n", p.Code, p.Detail)
+		fmt.Println(wrap(p.Detail, fmt.Sprintf("  %-15s ", p.Code), strings.Repeat(" ", 18), termWidth()))
 	}
 	rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
 	en := externalName(u, extName, rec)
 	steps := recoverySteps(probs, target, en, rec, f.now)
-	fmt.Println("\nSteps:")
+	fmt.Println("\n" + sty.bold("Steps"))
 	for i, s := range steps {
-		fmt.Printf("%d. [%s] %s\n", i+1, s.Kind, s.Title)
+		prefix := fmt.Sprintf("  %d. [%s] ", i+1, s.Kind)
+		fmt.Println(wrap(s.Title, prefix, strings.Repeat(" ", len(prefix)), termWidth()))
 		if s.Cmd != "" {
-			fmt.Printf("     %s\n", s.Cmd)
+			fmt.Println(strings.Repeat(" ", len(prefix)) + sty.dim("$") + " " + s.Cmd)
+		}
+		if i < len(steps)-1 {
+			fmt.Println()
 		}
 	}
 	if rec != nil && len(rec.KnownIssues) > 0 {

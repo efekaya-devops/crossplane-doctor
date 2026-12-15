@@ -80,11 +80,11 @@ Exit codes for all commands: 0 nothing found, 1 findings (and an ambiguous `expl
 ### lint
 
 ```sh
-crossplane-doctor lint [<dir|file|->]
+crossplane-doctor lint [--exclude GLOB] [--no-gitignore] [<dir|file|->]
 crossplane-doctor lint --cluster [--context NAME]
 ```
 
-Two ways to say what to check. With files, it reads every `.yaml`/`.yml` file under the path (or stdin with `-`); with no path it checks the current directory. That is offline, for Git and CI, before a Composition reaches a cluster. Files that are not valid YAML, such as Helm templates, are skipped with a note. With `--cluster` it reads the Compositions installed in the cluster instead (read-only) and prints which cluster it is looking at. It checks:
+Two ways to say what to check. With files, it reads every `.yaml`/`.yml` file under the path (or stdin with `-`); with no path it checks the current directory. That is offline, for Git and CI, before a Composition reaches a cluster. Inside a git work tree, files that `.gitignore` lists are left out (`--no-gitignore` includes them), `--exclude GLOB` leaves out more (repeatable, matched against the path and each of its parts, for example `--exclude archive`), and files that are not valid YAML, such as Helm templates, are skipped with a note. With `--cluster` it reads the Compositions installed in the cluster instead (read-only) and prints which cluster it is looking at. It checks:
 
 - Compositions in pipeline mode, for each step that uses function-patch-and-transform (input kind `Resources`), including patch sets;
 - Compositions in the older Resources mode;
@@ -130,6 +130,27 @@ patches:
         fmt: "/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Web/sites/%s"
     toFieldPath: metadata.annotations[crossplane.io/external-name]
 ```
+
+What `lint` cannot read: steps of `function-go-templating` and similar functions build resources from templates. The report counts the steps it skipped and warns, as "possible problems", about known kinds in a template that never mention an external-name annotation (the template is not analysed, so check those by hand). Functions that create no resources, such as `function-environment-configs`, are not counted. To cover templated resources fully, lint the rendered output instead:
+
+```sh
+crossplane render xr.yaml composition.yaml functions.yaml | crossplane-doctor lint -
+```
+
+The report is grouped by file, one block per problem with the finding, why it matters and what to do:
+
+```text
+base/apis/webapp/composition.yaml
+  ✗ webapps.platform.example.org › create-resources › web-app (LinuxWebApp)
+      external-name is not pinned
+      why a create that is slow to report back can leave it empty; the next reconcile creates
+          again and the resource wedges with external-create-failed
+      fix Patch crossplane.io/external-name from the same field that sets the name (external-name is name).
+
+✗ 1 problem(s) in 1 file(s); 83 composed resource(s) checked.
+```
+
+Colour is used on a terminal and turned off by `NO_COLOR`; lines wrap at 100 columns (`COLUMNS` changes that).
 
 ### scan
 
