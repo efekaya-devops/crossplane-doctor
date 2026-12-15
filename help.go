@@ -167,7 +167,8 @@ Exit codes: 0 done or nothing to do, 1 (with --file) some entries still need an 
 	"lint": `lint: check Compositions for external-name problems
 
 Usage: {p} lint [--exceptions FILE] [<dir|file|->]
-       {p} lint --render [--env FILE] [<dir>]
+       {p} lint --render [-v] [--env FILE] [<dir>]
+       {p} lint --fix [--write] [<dir|file|->]
        {p} lint --cluster [--context NAME]
 
 Checks every composed resource of a provider the identity dataset covers. It
@@ -200,6 +201,12 @@ Flags:
                        --exclude archive (repeatable)
   --no-gitignore       also check files that .gitignore lists (by default, inside a
                        git work tree, they are left out)
+  --fix                show a diff that pins the unpinned external-names. Only "external-name
+                       is not pinned" on kinds that can be pinned is fixed, in files, never
+                       in a cluster. Nothing is written
+  --write              with --fix: apply the changes to the files
+  -v                   with --render: list every rendered Composition
+  --allow-empty        exit 0 even when nothing could be checked
   --render             also render the Compositions lint cannot read (function-go-templating
                        and similar) with crossplane render, and lint the result. Needs the
                        crossplane CLI and Docker
@@ -223,6 +230,13 @@ Examples:
   # everything under the current directory, including templated Compositions
   {p} lint --render
 
+  # fix the unpinned names: look at the diff, then apply it
+  {p} lint --fix
+  {p} lint --fix --write
+
+  # accept a finding on purpose: a comment inside the resource, with a reason
+  #   # xdoc:ignore unpinned -- #344, the provider writes the full ID back
+
   # what is installed on a cluster right now
   {p} lint --cluster --context my-dev-cluster
 
@@ -232,7 +246,19 @@ Examples:
   # in CI: a non-zero exit code fails the job
   {p} lint compositions/ || exit 1
 
-Exit codes: 0 no problems, 1 problems found, 2 error.
+--fix details: for a resource with exactly one patch that writes metadata.name it
+inserts a copy of that patch right after it, writing to the external-name
+annotation. With no name patch but a literal base metadata.name it adds the
+annotation to base. Several name patches, or no deterministic name, are reported
+as "not fixable". Steps run by other functions (go-templating) are never edited,
+you get a suggestion. The file is changed by inserting lines only: comments, key
+order, blank lines and line endings stay. Each edited file is parsed again and
+must differ only by the added pin, or it is not written. Running it twice
+changes nothing. Exit codes with --fix: dry run 0 clean, 1 something to fix or
+left over; with --write 0 nothing left, 1 findings remain, 2 error.
+
+Exit codes: 0 no problems, 1 problems found, 2 error, a Composition that could
+not be rendered, or nothing could be checked (--allow-empty exits 0 for that).
 `,
 	"explain": `explain: how does a kind's external-name work?
 

@@ -191,11 +191,11 @@ func TestWrapAndReport(t *testing.T) {
 	}
 	var b strings.Builder
 	n := printLintReport(&b, style{}, []lintFinding{
-		{File: "a.yaml", Comp: "c", Step: "s", Res: "r", Kind: "Subnet", Prob: &pinProblem{What: "bad", Why: "because", Fix: "do this"}},
+		{File: "a.yaml", Line: 12, Comp: "c", Step: "s", Res: "r", Kind: "Subnet", Prob: &pinProblem{What: "bad", Why: "because", Fix: "do this", Rule: "bad"}},
 		{File: "a.yaml", Comp: "c", Step: "t", Kind: "Account", Maybe: true, Msg: "Account in a template"},
 	}, []string{"function-go-templating", "function-environment-configs"}, 5, false)
 	s := b.String()
-	if n != 1 || !strings.Contains(s, "✗ c › s › r (Subnet)") || !strings.Contains(s, "Possible problems") ||
+	if n != 1 || !strings.Contains(s, "✗ bad  c › s › r (Subnet)") || !strings.Contains(s, "Possible problems") ||
 		!strings.Contains(s, "1 function-go-templating step(s)") || strings.Contains(s, "environment-configs") {
 		t.Errorf("n=%d report:\n%s", n, s)
 	}
@@ -214,6 +214,9 @@ func fakeCrossplane(t *testing.T, fail bool) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("DOCKER_HOST", "unix:///nonexistent")
+	old := dockerCheck
+	dockerCheck = func(string) error { return nil }
+	t.Cleanup(func() { dockerCheck = old })
 }
 
 func renderFixture(t *testing.T) string {
@@ -239,8 +242,8 @@ func TestPlanRendersFindsEverything(t *testing.T) {
 	if len(plan.Jobs) != 1 || plan.Jobs[0].Name != "apps" || plan.Jobs[0].Example == nil || filepath.Base(plan.Jobs[0].Example.File) != "claim.yaml" {
 		t.Fatalf("plan = %+v", plan.Jobs)
 	}
-	if len(plan.Jobs[0].Functions) != 1 || len(plan.Jobs[0].Missing) != 0 || len(plan.Envs) != 1 {
-		t.Errorf("functions/env not found: %+v envs=%d", plan.Jobs[0], len(plan.Envs))
+	if len(plan.Jobs[0].Functions) != 1 || len(plan.Jobs[0].Missing) != 0 || len(plan.Required) < 1 {
+		t.Errorf("functions/env not found: %+v required=%d", plan.Jobs[0], len(plan.Required))
 	}
 }
 
@@ -282,5 +285,15 @@ func TestLintRenderFailureKeepsSkippedSteps(t *testing.T) {
 	_, left := mergeRender(static, skipped, outcomes, exceptions{})
 	if len(left) == 0 {
 		t.Error("a Composition that could not be rendered must stay in the not-checked list")
+	}
+}
+
+func TestRenderNeedsDocker(t *testing.T) {
+	fakeCrossplane(t, false)
+	dockerCheck = func(string) error { return errors.New("--render needs Docker") }
+	defer func() { dockerCheck = checkDocker }()
+	dir := renderFixture(t)
+	if _, _, err := lintRender(dir, lintOptions{NoGitignore: true}, exceptions{}, "", io.Discard); err == nil || !strings.Contains(err.Error(), "Docker") {
+		t.Errorf("want a Docker error, got %v", err)
 	}
 }

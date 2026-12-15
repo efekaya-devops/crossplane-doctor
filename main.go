@@ -106,6 +106,10 @@ func cmdLint(args []string) int {
 	var excludes multiFlag
 	fs.Var(&excludes, "exclude", "leave out files or directories matching this glob (repeatable)")
 	noGitignore := fs.Bool("no-gitignore", false, "also check files that .gitignore lists")
+	verbose := fs.Bool("v", false, "with --render: list every rendered Composition")
+	allowEmpty := fs.Bool("allow-empty", false, "exit 0 even when nothing could be checked")
+	doFix := fs.Bool("fix", false, "show a diff that pins the unpinned external-names (nothing is written)")
+	doWrite := fs.Bool("write", false, "with --fix: apply the changes to the files")
 	doRender := fs.Bool("render", false, "also render the Compositions lint cannot read, with crossplane render (needs the crossplane CLI and Docker)")
 	envFile := fs.String("env", "", "with --render: an EnvironmentConfig file to use instead of the ones found")
 	fromCluster := fs.Bool("cluster", false, "check the Compositions installed in the cluster instead of files")
@@ -114,12 +118,33 @@ func cmdLint(args []string) int {
 	if err == nil && *doRender && (*fromCluster || (len(pos) == 1 && pos[0] == "-")) {
 		err = errors.New("--render works on a directory, not with --cluster or stdin")
 	}
+	if err == nil && *doWrite && !*doFix {
+		err = errors.New("--write only works together with --fix")
+	}
 	if err != nil || len(pos) > 1 || (*fromCluster && len(pos) != 0) {
 		return badUsage("lint", errOr(err, "lint takes one path (a directory, a file, or - for stdin), or --cluster, not both"))
 	}
 	ex, err := loadExceptions(*exPath)
 	if err != nil {
 		return fail(err)
+	}
+	if *doFix {
+		path := "."
+		if len(pos) == 1 {
+			path = pos[0]
+		}
+		switch {
+		case *fromCluster:
+			fmt.Fprintln(os.Stderr, "error: --fix edits files, and installed Compositions must never be edited; use it on the files in Git")
+			return 2
+		case *doRender:
+			fmt.Fprintln(os.Stderr, "error: --fix works on the files, not together with --render")
+			return 2
+		case *doWrite && path == "-":
+			fmt.Fprintln(os.Stderr, "error: --write needs files; stdin has none to write (--fix alone prints the diff)")
+			return 2
+		}
+		return runFix(path, ex, lintOptions{Exclude: excludes, NoGitignore: *noGitignore}, *doWrite)
 	}
 	var findings []lintFinding
 	var skipped []string
@@ -157,20 +182,48 @@ func cmdLint(args []string) int {
 		}
 		i++
 	}
-	for _, u := range unreadable {
-		fmt.Fprintln(os.Stderr, "note: skipped, not valid YAML:", u)
-	}
-	if lintIgnored > 0 {
-		fmt.Fprintf(os.Stderr, "note: left out %d file(s) listed in .gitignore or --exclude (--no-gitignore includes the ignored ones)\n", lintIgnored)
-	}
+	addLines(findings)
+	findings, suppressed, badIgnores := applyIgnores(findings)
 	st := newStyle(os.Stdout)
 	problems := printLintReport(os.Stdout, st, findings, skipped, linted, *doRender)
-	printRenderSummary(os.Stdout, st, outcomes)
+	printRenderSummary(os.Stdout, st, outcomes, *verbose)
+	var notes []string
+	if suppressed > 0 {
+		notes = append(notes, fmt.Sprintf("%d finding(s) accepted on purpose with `# xdoc:ignore <rule> -- <reason>`", suppressed))
+	}
+	notes = append(notes, badIgnores...)
+	for _, u := range unreadable {
+		notes = append(notes, "skipped, not valid YAML: "+u)
+	}
+	if lintIgnored > 0 {
+		notes = append(notes, fmt.Sprintf("left out %d file(s) listed in .gitignore or --exclude (--no-gitignore includes the ignored ones)", lintIgnored))
+	}
+	if len(notes) > 0 {
+		fmt.Fprintln(os.Stdout)
+		fmt.Fprintln(os.Stdout, st.bold("Notes"))
+		for _, n := range notes {
+			fmt.Fprintln(os.Stdout, wrap(n, "  - ", "    ", termWidth()))
+		}
+	}
 	if err != nil {
 		return fail(err)
 	}
 	if problems > 0 {
 		return 1
+	}
+	renderFailed := 0
+	for _, o := range outcomes {
+		if o.Err != nil && !errors.Is(o.Err, errNoExample) {
+			renderFailed++
+		}
+	}
+	switch {
+	case renderFailed > 0:
+		fmt.Fprintf(os.Stderr, "error: %d Composition(s) could not be rendered, so the result is incomplete\n", renderFailed)
+		return 2
+	case linted == 0 && !*allowEmpty:
+		fmt.Fprintln(os.Stderr, "error: nothing was checked, so a pass would mean nothing. Pass --allow-empty if that is expected")
+		return 2
 	}
 	return 0
 }

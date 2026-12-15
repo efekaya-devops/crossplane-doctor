@@ -80,6 +80,8 @@ type lintFinding struct {
 	File, Where, Kind, Msg string
 	// For the human report: where it is, and the finding in parts.
 	Comp, Step, Res string
+	Line            int    // line of the resource (or step) in File; 0 when unknown
+	Via             string // the example a rendered resource came from
 	Prob            *pinProblem
 	Maybe           bool // a template was not analysed; check by hand
 }
@@ -276,9 +278,9 @@ func lintStream(file string, r io.Reader, ex exceptions) (findings []lintFinding
 			continue
 		}
 		// A rendered managed resource, e.g. from `crossplane render`.
-		name := u.GetName()
+		name := u.GetAnnotations()["crossplane.io/composition-resource-name"]
 		if name == "" {
-			name = u.GetAnnotations()["crossplane.io/composition-resource-name"]
+			name = u.GetName()
 		}
 		ann, has := u.GetAnnotations()["crossplane.io/external-name"]
 		pin := []string(nil)
@@ -386,7 +388,7 @@ func pins(res map[string]interface{}, sets []interface{}) []string {
 
 // pinProblem is one finding, in the one-line form (Text, for CI logs and
 // tests) and in parts for the human report.
-type pinProblem struct{ Text, What, Why, Fix string }
+type pinProblem struct{ Text, What, Why, Fix, Rule string }
 
 const notPinnedWhy = "a create that is slow to report back can leave it empty; the next reconcile creates again and the resource wedges with external-create-failed"
 
@@ -395,7 +397,7 @@ func notPinnedProblem(text, field string) *pinProblem {
 	if field != "" {
 		fix = "Patch crossplane.io/external-name from the same field that sets the name (external-name is " + field + ")."
 	}
-	return &pinProblem{text, "external-name is not pinned", notPinnedWhy, fix}
+	return &pinProblem{Text: text, What: "external-name is not pinned", Why: notPinnedWhy, Fix: fix, Rule: "unpinned"}
 }
 
 func needsFullID(pin, prefix, why string) *pinProblem {
@@ -404,6 +406,7 @@ func needsFullID(pin, prefix, why string) *pinProblem {
 		What: fmt.Sprintf("external-name is pinned to %s, but this kind needs a full ID starting with %q", pinText(pin), prefix),
 		Why:  why,
 		Fix:  "Build the ID with CombineFromComposite, or drop the pin.",
+		Rule: "id-format",
 	}
 }
 
@@ -471,6 +474,7 @@ func checkPinDetail(apiVersion, kind string, pins []string, ex exceptions) *pinP
 			What: fmt.Sprintf("external-name of %s is assigned by the cloud (%s)", kind, rec.UpstreamFunc),
 			Why:  "a pinned value is never the real ID",
 			Fix:  "Remove the pin.",
+			Rule: "pinned-cloud-id",
 		}
 	case "name", "parameter", "templated":
 		if !rec.Pinnable {
@@ -483,6 +487,7 @@ func checkPinDetail(apiVersion, kind string, pins []string, ex exceptions) *pinP
 					What: fmt.Sprintf("this kind takes the bare %s as external-name, but it is pinned to a full ID", rec.ExternalNameIs),
 					Why:  fmt.Sprintf("the provider builds the full ID from template %s", rec.IDTemplate),
 					Fix:  "Pin the bare value.",
+					Rule: "id-format",
 				}
 			}
 		}

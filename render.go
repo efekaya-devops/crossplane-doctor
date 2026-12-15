@@ -33,14 +33,15 @@ type renderJob struct {
 	Comp      foundDoc
 	Name      string
 	Example   *foundDoc // nil when none was found
+	Label     string    // example file, for the report
 	Functions []foundDoc
 	Missing   []string // functions the Composition references but no Function document defines
 	Notes     []string
 }
 
 type renderPlan struct {
-	Jobs []renderJob
-	Envs []foundDoc
+	Jobs     []renderJob
+	Required []foundDoc // EnvironmentConfigs and every other resource found: what functions may look up
 }
 
 func apiGroup(apiVersion string) string {
@@ -116,7 +117,7 @@ func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) re
 
 	var plan renderPlan
 	if envFile != "" {
-		plan.Envs = readDocs(envFile)
+		plan.Required = readDocs(envFile)
 	} else {
 		seen := map[string]bool{}
 		for _, e := range envs {
@@ -125,7 +126,14 @@ func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) re
 				continue
 			}
 			seen[n] = true
-			plan.Envs = append(plan.Envs, e)
+			plan.Required = append(plan.Required, e)
+		}
+	}
+	// Every other resource in the tree can be looked up by the functions
+	// (function-extra-resources, guards), so pass them all.
+	for _, o := range others {
+		if o.obj().GetKind() != "Secret" && o.obj().GetName() != "" {
+			plan.Required = append(plan.Required, o)
 		}
 	}
 	funcByName := map[string]foundDoc{}
@@ -135,6 +143,15 @@ func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) re
 				funcByName[n] = f
 			}
 		}
+	}
+
+	// How many Compositions serve each composite type, for pairing examples
+	// that name no Composition.
+	serving := map[string]int{}
+	for _, c := range comps {
+		api, _, _ := unstructured.NestedString(c.Doc, "spec", "compositeTypeRef", "apiVersion")
+		kind, _, _ := unstructured.NestedString(c.Doc, "spec", "compositeTypeRef", "kind")
+		serving[apiGroup(api)+"/"+kind]++
 	}
 
 	for _, c := range comps {
@@ -149,34 +166,58 @@ func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) re
 		if !needs {
 			continue
 		}
-		job := renderJob{Comp: c, Name: u.GetName()}
+		base := renderJob{Comp: c, Name: u.GetName()}
 		for _, fn := range pipelineFunctions(u) {
 			if f, ok := funcByName[fn]; ok {
-				job.Functions = append(job.Functions, f)
+				base.Functions = append(base.Functions, f)
 			} else {
-				job.Missing = append(job.Missing, fn)
+				base.Missing = append(base.Missing, fn)
 			}
 		}
 		typeAPI, _, _ := unstructured.NestedString(u.Object, "spec", "compositeTypeRef", "apiVersion")
 		typeKind, _, _ := unstructured.NestedString(u.Object, "spec", "compositeTypeRef", "kind")
 		group := apiGroup(typeAPI)
-		var examples []foundDoc
+		labels := u.GetLabels()
+		paired := 0
 		for _, o := range others {
 			ou := o.obj()
 			if apiGroup(ou.GetAPIVersion()) != group {
 				continue
 			}
-			if ou.GetKind() == typeKind || claims[group+"/"+ou.GetKind()] == typeKind {
-				examples = append(examples, o)
+			if ou.GetKind() != typeKind && claims[group+"/"+ou.GetKind()] != typeKind {
+				continue
 			}
-		}
-		if len(examples) > 0 {
-			job.Example = &examples[0]
-			if len(examples) > 1 {
-				job.Notes = append(job.Notes, fmt.Sprintf("%d examples found, used %s", len(examples), examples[0].File))
+			note := ""
+			if ref, _, _ := unstructured.NestedString(ou.Object, "spec", "compositionRef", "name"); ref != "" {
+				if ref != u.GetName() {
+					continue
+				}
+			} else if sel, found, _ := unstructured.NestedStringMap(ou.Object, "spec", "compositionSelector", "matchLabels"); found && len(sel) > 0 {
+				ok := true
+				for k, v := range sel {
+					if labels[k] != v {
+						ok = false
+					}
+				}
+				if !ok {
+					continue
+				}
+			} else if serving[group+"/"+typeKind] > 1 {
+				note = o.File + " names no Composition (compositionRef or compositionSelector), so it is rendered with each one"
 			}
+			job := base
+			ex := o
+			job.Example = &ex
+			job.Label = o.File
+			if note != "" {
+				job.Notes = append(job.Notes, note)
+			}
+			plan.Jobs = append(plan.Jobs, job)
+			paired++
 		}
-		plan.Jobs = append(plan.Jobs, job)
+		if paired == 0 {
+			plan.Jobs = append(plan.Jobs, base)
+		}
 	}
 	return plan
 }
@@ -230,8 +271,8 @@ func renderOne(ctx context.Context, tmp string, plan renderPlan, job renderJob, 
 		return nil, err
 	}
 	args := []string{"render", xr, comp, fns}
-	if len(plan.Envs) > 0 {
-		if err := writeDocs(env, plan.Envs); err != nil {
+	if len(plan.Required) > 0 {
+		if err := writeDocs(env, plan.Required); err != nil {
 			return nil, err
 		}
 		args = append(args, "-e", env)
@@ -268,7 +309,9 @@ type renderOutcome struct {
 // statically, four at a time, and lints the output. progress gets one line
 // per finished job.
 func lintRender(dir string, opts lintOptions, ex exceptions, envFile string, progress io.Writer) ([]renderOutcome, renderPlan, error) {
+	ignored := lintIgnored // planRenders walks the tree again; do not count its skips twice
 	plan := planRenders(dir, opts, ex, envFile)
+	lintIgnored = ignored
 	var todo []int
 	for i, j := range plan.Jobs {
 		if j.Example != nil {
@@ -294,7 +337,15 @@ func lintRender(dir string, opts lintOptions, ex exceptions, envFile string, pro
 	}
 	defer os.RemoveAll(tmp)
 	host := dockerHost()
-	fmt.Fprintf(progress, "rendering %d composition(s), 4 at a time (needs Docker; the first run pulls the function images)\n", len(todo))
+	if err := dockerCheck(host); err != nil {
+		return nil, plan, err
+	}
+	fmt.Fprintf(progress, "rendering %d example(s), 4 at a time (needs Docker; the first run pulls the function images)\n", len(todo))
+	tty := false
+	if f, ok := progress.(*os.File); ok {
+		tty = newStyle(f).on
+	}
+	finished := 0
 
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -321,20 +372,23 @@ func lintRender(dir string, opts lintOptions, ex exceptions, envFile string, pro
 				}
 				for k := range f {
 					f[k].Comp = job.Name
+					f[k].Via = job.Label
 				}
 				o.Findings = f
 			}
 			mu.Lock()
 			out[i] = o
-			state := "done"
-			if o.Err != nil {
-				state = "failed"
+			finished++
+			if tty {
+				fmt.Fprintf(progress, "\r  %d/%d rendered", finished, len(todo))
 			}
-			fmt.Fprintf(progress, "  %s: %s\n", state, job.Name)
 			mu.Unlock()
 		}(i)
 	}
 	wg.Wait()
+	if tty {
+		fmt.Fprintln(progress)
+	}
 	return out, plan, nil
 }
 
@@ -375,9 +429,13 @@ func mergeRender(static []lintFinding, skipped []string, outcomes []renderOutcom
 			continue
 		}
 		for _, f := range o.Findings {
-			if !have[f.Comp+"|"+f.Kind+"|"+f.Msg] {
-				findings = append(findings, f)
+			k := f.Comp + "|" + f.Kind + "|" + f.Msg
+			rk := k + "|" + f.Res
+			if have[k] || have[rk] {
+				continue
 			}
+			have[rk] = true
+			findings = append(findings, f)
 		}
 	}
 	return findings, keep
@@ -390,4 +448,22 @@ func skippedSteps(c foundDoc, ex exceptions) []string {
 	_, sk := lintComposition(c.File, *c.obj(), ex)
 	linted = before
 	return sk
+}
+
+// dockerCheck is a variable so tests can run without Docker.
+var dockerCheck = checkDocker
+
+// checkDocker fails early, with a clear message, when Docker is not running.
+func checkDocker(host string) error {
+	if _, err := exec.LookPath("docker"); err != nil {
+		return errors.New("--render needs Docker to run the Composition functions, and docker was not found on PATH")
+	}
+	cmd := exec.Command("docker", "info", "--format", "{{.ServerVersion}}")
+	if host != "" {
+		cmd.Env = append(os.Environ(), "DOCKER_HOST="+host)
+	}
+	if err := cmd.Run(); err != nil {
+		return errors.New("--render needs Docker to run the Composition functions, but the Docker daemon is not reachable. Start Docker (or Colima) and try again")
+	}
+	return nil
 }

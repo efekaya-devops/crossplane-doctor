@@ -151,13 +151,60 @@ patches:
     toFieldPath: metadata.annotations[crossplane.io/external-name]
 ```
 
+### Fixing what lint finds: `--fix`
+
+```sh
+crossplane-doctor lint --fix            # a diff of what it would change, nothing is written
+crossplane-doctor lint --fix --write    # apply it
+```
+
+It fixes one finding only: "external-name is not pinned" on kinds that can be pinned (`explain <Kind>` says `pinnable: yes`). It never adds a pin to a kind whose ID the cloud assigns, never touches a live cluster (`--fix` with `--cluster` is refused) and never edits a template.
+
+- A resource with exactly one patch that writes `metadata.name` gets a copy of that patch, directly after it, writing to `metadata.annotations[crossplane.io/external-name]`. Type, source, transforms and policy are identical.
+- A resource with no name patch but a literal `base.metadata.name` gets the same literal as the external-name annotation in `base`.
+- Several name patches, or no deterministic name, are reported as "not fixable" with the reason.
+- Steps run by other functions (`function-go-templating`) are not edited. You get a suggestion with the file, step and the annotation to add.
+
+Files are changed by inserting lines only, so comments, key order, blank lines, flow-style transforms, other documents in the file and CRLF line endings stay as they were. After writing, each edited file is parsed again and must differ only by the added pin; if not, it is not written. A second `--fix --write` changes nothing. Exit codes: dry run 0 if clean, 1 if there is something to fix or left over; with `--write` 0 if nothing is left, 1 if findings remain, 2 on error.
+
+```text
+$ crossplane-doctor lint --fix
+webappplatform/composition.yaml:302 webappplatforms.platform.example.org/create-resources/web-app (LinuxWebApp): added external-name pin from FromCompositeFieldPath patch from metadata.name
+
+--- a/webappplatform/composition.yaml
++++ b/webappplatform/composition.yaml
+@@ -344,6 +344,9 @@
+               - fromFieldPath: metadata.name
+                 toFieldPath: metadata.name
+                 transforms: [{ type: string, string: { type: Format, fmt: "app-%s" } }]
++              - fromFieldPath: metadata.name
++                toFieldPath: metadata.annotations[crossplane.io/external-name]
++                transforms: [{ type: string, string: { type: Format, fmt: "app-%s" } }]
+               - fromFieldPath: spec.location
+
+1 fixable, 0 not fixable, 0 suggestions
+```
+
+### Accepting a finding on purpose
+
+A comment inside the composed resource (or in the comment lines right above it) with the rule and a reason hides that finding:
+
+```yaml
+          - name: app
+            # xdoc:ignore unpinned -- #344, the provider writes the full ID back
+            base:
+              ...
+```
+
+A comment without `-- <reason>` does not count, and the report says so. The rule names are the ones in the report: `unpinned`, `pinned-cloud-id`, `id-format`.
+
 What `lint` cannot read: steps of `function-go-templating` and similar functions build resources from templates. The report counts the steps it skipped and warns, as "possible problems", about known kinds in a template that never mention an external-name annotation (the template is not analysed, so check those by hand). Functions that create no resources, such as `function-environment-configs`, are not counted. To cover templated resources, let lint render them for you:
 
 ```sh
 crossplane-doctor lint --render
 ```
 
-It needs the `crossplane` CLI and Docker, and no file names. It finds, under the directory, the Compositions lint cannot read, an example XR or claim for each (matched through the XRD), the `Function` documents and the `EnvironmentConfig`s, runs `crossplane render` for each Composition (four at a time) and lints the result. The report ends with what happened to each Composition: rendered, failed, or no example found (add an example next to it). If several examples or EnvironmentConfigs match, the first is used and the report says so; `--env FILE` picks the EnvironmentConfig file. You can still do it by hand for one Composition:
+It needs the `crossplane` CLI and Docker, and no file names. It finds, under the directory, the Compositions lint cannot read, an example XR or claim for each (matched through the XRD), the `Function` documents and the `EnvironmentConfig`s, runs `crossplane render` for each Composition (four at a time) and lints the result. Every example is paired with its Composition through `compositionRef` or `compositionSelector` (an example that names none is rendered with each Composition of its kind), all other resources found are passed in as required resources so lookups and guards work, Docker is checked first, and a failed render does not stop the others. The report ends with one line, such as `34 rendered, 4 failed`, and lists what did not render (`-v` lists all). A failed render, or nothing to check, exits 2 (`--allow-empty` exits 0 for the latter). If several examples or EnvironmentConfigs match, the first is used and the report says so; `--env FILE` picks the EnvironmentConfig file. You can still do it by hand for one Composition:
 
 ```sh
 crossplane render xr.yaml composition.yaml functions.yaml | crossplane-doctor lint -
