@@ -222,7 +222,7 @@ A few seconds later the provider had deleted the resource and removed its own fi
 crossplane-doctor explain <Kind|group/Kind|terraform_type> [-o json]
 ```
 
-Prints everything the identity dataset knows about a kind — how its external-name is derived, whether pinning it helps, known upstream issues — and ends with one advice line. Offline, no cluster needed. The argument is matched case-insensitively against kinds and Terraform types in all three providers; `group/Kind` restricts it to one provider. `-o json` prints the raw record.
+Prints everything the identity dataset knows about a kind (how its external-name is derived, whether pinning it helps, known upstream issues) and ends with one advice line. Offline, no cluster needed. The argument is matched case-insensitively against kinds and Terraform types in all three providers; `group/Kind` restricts it to one provider. `-o json` prints the raw record.
 
 ```text
 $ crossplane-doctor explain LinuxWebApp
@@ -297,16 +297,16 @@ Checked on a k3d cluster with Crossplane 2.5 and provider-nop: the ServiceAccoun
 
 ## Identity data
 
-The binary embeds an identity dataset for the upjet Azure, AWS and GCP providers: 2292 resource kinds with how each one derives its external-name, whether that value is pinnable, the ID template the provider builds, the wedge risk when the ID is lost, and known upstream issues. It comes from [crossplane-external-names](https://github.com/efekaya-devops/crossplane-external-names) commit `26582e6` (see [`dataset/SOURCE`](dataset/SOURCE)). `lint`, `scan`, `fix` and `explain` all use it.
+The binary embeds an identity dataset for the upjet Azure, AWS and GCP providers: 2292 resource kinds with how each one derives its external-name, whether that value is pinnable, the ID template the provider builds, the wedge risk when the ID is lost, and known upstream issues. It is generated from the `config/externalname.go` files and the generated API types of provider-upjet-azure v3.0.0, provider-upjet-aws v2.10.0 and provider-upjet-gcp v3.2.0 (Apache-2.0); [`dataset/SOURCE`](dataset/SOURCE) names the generator run. `lint`, `scan`, `fix` and `explain` all use it.
 
 `lint` reports four things, in this order of confidence:
 
-- **provider-generated** kinds (`RoleAssignment`, `Subnet`, ...): on AWS and GCP any pin is an error, because the cloud assigns the ID and a pinned value is never the real one. On Azure the kind still needs a pin, but a full ID starting with `/subscriptions/` — a bare name breaks every Observe.
+- **provider-generated** kinds (`RoleAssignment`, `Subnet`, ...): on AWS and GCP any pin is an error, because the cloud assigns the ID and a pinned value is never the real one. On Azure the kind still needs a pin, but a full ID starting with `/subscriptions/`, because a bare name breaks every Observe.
 - **name / parameter / templated** kinds that are pinnable: no pin gets the "not pinned" warning; a pin starting with `/subscriptions/`, `arn:` or `projects/` is an error, because these kinds take the bare name and the provider builds the full ID from its template.
 - **not pinnable / computed / custom** kinds: no finding. Zero false positives matters more than coverage.
 - **kinds not in the dataset**: no finding.
 
-To lint a provider the dataset does not cover — or to change a rule for one kind — pass `--exceptions my-exceptions.yaml` to `lint`. Entries in that file are checked first and override the dataset for the kinds they list:
+To lint a provider the dataset does not cover, or to change a rule for one kind, pass `--exceptions my-exceptions.yaml` to `lint`. Entries in that file are checked first and override the dataset for the kinds they list:
 
 ```yaml
 providers:
