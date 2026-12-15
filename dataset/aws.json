@@ -3799,12 +3799,11 @@
     "upstreamArgs": [
       "model_id"
     ],
-    "identity": "custom",
-    "baseClass": "provider-generated",
-    "externalNameIs": "",
+    "identity": "parameter",
+    "externalNameIs": "model_id",
     "idTemplate": "",
-    "pinnable": false,
-    "wedgeRisk": "medium",
+    "pinnable": true,
+    "wedgeRisk": "low",
     "wedgeReason": "",
     "overrides": [
       "GetExternalNameFn",
@@ -6176,7 +6175,7 @@
     "baseClass": "parameter",
     "externalNameIs": "name",
     "idTemplate": "{event_bus_name}/{name}",
-    "pinnable": false,
+    "pinnable": true,
     "wedgeRisk": "medium",
     "wedgeReason": "",
     "overrides": [
@@ -6310,12 +6309,11 @@
     "upstreamArgs": [
       "name"
     ],
-    "identity": "custom",
-    "baseClass": "provider-generated",
-    "externalNameIs": "",
+    "identity": "parameter",
+    "externalNameIs": "name",
     "idTemplate": "",
-    "pinnable": false,
-    "wedgeRisk": "medium",
+    "pinnable": true,
+    "wedgeRisk": "low",
     "wedgeReason": "",
     "overrides": [
       "GetExternalNameFn",
@@ -6346,12 +6344,11 @@
     "upstreamArgs": [
       "delivery_destination_name"
     ],
-    "identity": "custom",
-    "baseClass": "provider-generated",
-    "externalNameIs": "",
+    "identity": "parameter",
+    "externalNameIs": "delivery_destination_name",
     "idTemplate": "",
-    "pinnable": false,
-    "wedgeRisk": "medium",
+    "pinnable": true,
+    "wedgeRisk": "low",
     "wedgeReason": "",
     "overrides": [
       "GetExternalNameFn",
@@ -6382,12 +6379,11 @@
     "upstreamArgs": [
       "name"
     ],
-    "identity": "custom",
-    "baseClass": "provider-generated",
-    "externalNameIs": "",
+    "identity": "parameter",
+    "externalNameIs": "name",
     "idTemplate": "",
-    "pinnable": false,
-    "wedgeRisk": "medium",
+    "pinnable": true,
+    "wedgeRisk": "low",
     "wedgeReason": "",
     "overrides": [
       "GetExternalNameFn",
@@ -7478,12 +7474,11 @@
     "upstreamArgs": [
       "user_pool_id"
     ],
-    "identity": "custom",
-    "baseClass": "provider-generated",
-    "externalNameIs": "",
+    "identity": "parameter",
+    "externalNameIs": "user_pool_id",
     "idTemplate": "",
-    "pinnable": false,
-    "wedgeRisk": "medium",
+    "pinnable": true,
+    "wedgeRisk": "low",
     "wedgeReason": "",
     "overrides": [
       "GetExternalNameFn",
@@ -12938,7 +12933,7 @@
     "baseClass": "parameter",
     "externalNameIs": "fargate_profile_name",
     "idTemplate": "{cluster_name}:{name}",
-    "pinnable": false,
+    "pinnable": true,
     "wedgeRisk": "medium",
     "wedgeReason": "",
     "overrides": [
@@ -16646,7 +16641,7 @@
     "identity": "custom",
     "baseClass": "provider-generated",
     "externalNameIs": "",
-    "idTemplate": "{name}",
+    "idTemplate": "{param.name}",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -17227,7 +17222,7 @@
     "baseClass": "parameter",
     "externalNameIs": "snapshot_name",
     "idTemplate": "{application_name}/{name}",
-    "pinnable": false,
+    "pinnable": true,
     "wedgeRisk": "medium",
     "wedgeReason": "",
     "overrides": [
@@ -18359,7 +18354,7 @@
     "baseClass": "parameter",
     "externalNameIs": "name",
     "idTemplate": "{bot_name}:{name}",
-    "pinnable": false,
+    "pinnable": true,
     "wedgeRisk": "medium",
     "wedgeReason": "",
     "overrides": [
@@ -18684,10 +18679,13 @@
     ],
     "identity": "templated",
     "externalNameIs": "name",
-    "idTemplate": "{name}_{domain_name}_{type}_{target}",
+    "idTemplate": "{name}_{domain_name}_{type}_{\u003cno value\u003e}",
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
+    "templateProblems": [
+      "unknown root \".parameeters\" (renders as \u003cno value\u003e)"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "lightsail.aws.upbound.io",
@@ -20374,7 +20372,7 @@
     "baseClass": "parameter",
     "externalNameIs": "cluster_endpoint_identifier",
     "idTemplate": "{cluster_identifier}:{name}",
-    "pinnable": false,
+    "pinnable": true,
     "wedgeRisk": "medium",
     "wedgeReason": "",
     "overrides": [
@@ -24558,7 +24556,7 @@
     "identity": "custom",
     "baseClass": "provider-generated",
     "externalNameIs": "",
-    "idTemplate": "{bucket}:{name}",
+    "idTemplate": "{bucket}:{param.name}",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -24623,7 +24621,7 @@
     "identity": "custom",
     "baseClass": "provider-generated",
     "externalNameIs": "",
-    "idTemplate": "{bucket}:{name}",
+    "idTemplate": "{bucket}:{param.name}",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -24660,7 +24658,7 @@
     "identity": "custom",
     "baseClass": "provider-generated",
     "externalNameIs": "",
-    "idTemplate": "{bucket}:{name}",
+    "idTemplate": "{bucket}:{param.name}",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -24759,7 +24757,7 @@
     "identity": "custom",
     "baseClass": "provider-generated",
     "externalNameIs": "",
-    "idTemplate": "{bucket}:{name}",
+    "idTemplate": "{bucket}:{param.name}",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -25442,12 +25440,11 @@
     "upstreamArgs": [
       "file_system_id"
     ],
-    "identity": "custom",
-    "baseClass": "provider-generated",
-    "externalNameIs": "",
+    "identity": "parameter",
+    "externalNameIs": "file_system_id",
     "idTemplate": "",
-    "pinnable": false,
-    "wedgeRisk": "medium",
+    "pinnable": true,
+    "wedgeRisk": "low",
     "wedgeReason": "",
     "overrides": [
       "GetExternalNameFn",
@@ -26697,7 +26694,7 @@
     "identity": "custom",
     "baseClass": "provider-generated",
     "externalNameIs": "",
-    "idTemplate": "{name}/{registry_name}",
+    "idTemplate": "{param.name}/{registry_name}",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -28204,12 +28201,11 @@
     "upstreamArgs": [
       "tenant_name"
     ],
-    "identity": "custom",
-    "baseClass": "provider-generated",
-    "externalNameIs": "",
+    "identity": "parameter",
+    "externalNameIs": "tenant_name",
     "idTemplate": "",
-    "pinnable": false,
-    "wedgeRisk": "medium",
+    "pinnable": true,
+    "wedgeRisk": "low",
     "wedgeReason": "",
     "overrides": [
       "GetExternalNameFn",
@@ -29831,7 +29827,7 @@
     "baseClass": "parameter",
     "externalNameIs": "user_name",
     "idTemplate": "{server_id}/{name}",
-    "pinnable": false,
+    "pinnable": true,
     "wedgeRisk": "medium",
     "wedgeReason": "",
     "overrides": [

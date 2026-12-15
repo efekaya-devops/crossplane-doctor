@@ -731,7 +731,7 @@
     ],
     "identity": "templated",
     "externalNameIs": "",
-    "idTemplate": "organizations/{name}/syncAuthorization",
+    "idTemplate": "organizations/{param.name}/syncAuthorization",
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -11955,10 +11955,13 @@
     ],
     "identity": "templated",
     "externalNameIs": "name",
-    "idTemplate": "{project}/repos/{name}",
+    "idTemplate": "{\u003cno value\u003e}/repos/{name}",
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
+    "templateProblems": [
+      "unknown root \".terraformProviderConfig\" (renders as \u003cno value\u003e)"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "sourcerepo.gcp.upbound.io",
@@ -12104,10 +12107,13 @@
     ],
     "identity": "templated",
     "externalNameIs": "name",
-    "idTemplate": "{project}/instance/{name}",
+    "idTemplate": "{\u003cno value\u003e}/instance/{name}",
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
+    "templateProblems": [
+      "unknown root \".terraformProviderConfig\" (renders as \u003cno value\u003e)"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "spanner.gcp.upbound.io",
