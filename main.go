@@ -118,7 +118,6 @@ func cmdLint(args []string) int {
 	doDiff := fs.Bool("diff", false, "show a diff that pins the unpinned external-names (nothing is written)")
 	doFix := fs.Bool("fix", false, "fix the unpinned external-names in the files; shows the diff, add --apply to write it")
 	doApply := fs.Bool("apply", false, "with --fix: write the changes to the files")
-	doWriteOld := fs.Bool("write", false, "same as --apply (older name)")
 	doRender := fs.Bool("render", false, "also render the Compositions lint cannot read, with crossplane render (needs the crossplane CLI and Docker)")
 	envFile := fs.String("env", "", "with --render: an EnvironmentConfig file to use instead of the ones found")
 	fromCluster := fs.Bool("cluster", false, "check the Compositions installed in the cluster instead of files")
@@ -128,7 +127,7 @@ func cmdLint(args []string) int {
 		err = errors.New("--render works on a directory, not with --cluster or stdin")
 	}
 	doWrite := doApply
-	*doWrite = *doApply || *doWriteOld
+	*doWrite = *doApply
 	if err == nil && *doWrite && !*doFix {
 		err = errors.New("--apply only works together with --fix (to look first, use --diff)")
 	}

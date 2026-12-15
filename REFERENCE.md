@@ -460,5 +460,3 @@ Hit a stuck case this tool doesn't catch or explains badly? [Open an issue](http
 Apache-2.0, see [LICENSE](LICENSE).
 
 Background and help: https://efekaya.io
-
-The older flag names `lint --fix --write` still work: `--write` means `--apply`, and `--fix` alone shows the diff.
