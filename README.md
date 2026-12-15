@@ -69,6 +69,12 @@ xdoc scan
 
 ## Commands
 
+Every command has built-in help with a description, its flags and examples: `crossplane-doctor help <command>` (or `<command> --help`). With no arguments you get the overview.
+
+```sh
+crossplane-doctor help fix
+```
+
 Exit codes for all commands: 0 nothing found, 1 findings (and an ambiguous `explain` match), 2 error.
 
 ### lint
