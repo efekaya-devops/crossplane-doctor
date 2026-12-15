@@ -105,6 +105,8 @@ func printExplain(r *record) {
 	fmt.Printf("upstream rule:   %s\n", upstreamRule(r))
 	fmt.Println()
 	switch {
+	case r.Identity == "provider-generated" && r.Provider == "provider-upjet-azure":
+		fmt.Println("Pin only the full ARM ID (/subscriptions/...), never a bare name. If the provider loses the ID, find it in Azure and set it (see `crossplane-doctor fix`).")
 	case r.Identity == "provider-generated":
 		fmt.Println("Do not pin. If the provider loses the ID, find it in the cloud and set it (see `crossplane-doctor fix`).")
 	case r.Pinnable:
