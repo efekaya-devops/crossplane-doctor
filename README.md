@@ -2,7 +2,27 @@
 
 Finds Crossplane managed resources that are stuck, tells you why, and walks you through getting them unstuck. It also checks your Compositions for the external-name mistakes that get resources stuck in the first place.
 
-## The problem
+## The problem, in plain words
+
+Think of a cloakroom. You hand in your coat, and there are two ways to get a ticket:
+
+- **Pinned.** You write your own name on the ticket before you hand in the coat. Whatever happens next, the cloakroom knows which coat is yours.
+- **Not pinned.** You wait for the attendant to hand you a numbered ticket. Usually that works. But if you walk off before you get the ticket, you can't prove which coat is yours.
+
+Crossplane has the same problem with cloud resources. Every resource it manages, a subnet or a storage account for example, has a name in the annotation `crossplane.io/external-name`. When your Composition writes that name up front, the resource is **pinned**: Crossplane knows from the start which cloud object it is managing. When it doesn't, the field starts empty, and Crossplane only fills it in after the cloud reports back "created, here is your resource".
+
+That usually works. But if the cloud is slow, or the provider restarts, and the answer gets lost:
+
+1. Crossplane still has no name, so it thinks the resource doesn't exist.
+2. It tries to create it again, and the cloud says "already exists".
+3. Crossplane locks the resource so it doesn't make duplicates (`external-create-failed`).
+4. Now the resource is stuck. It won't update, and it won't even delete, until someone fixes it by hand.
+
+That is the whole story. crossplane-doctor finds these resources, tells you which of those steps happened, and prints the steps to get them unstuck. Its `lint` command checks your Compositions so the names are pinned in the first place.
+
+One catch: you can only pin a name you get to choose. Some kinds, an AWS subnet for example, get their ID from the cloud, like a ticket number the attendant hands out. Those can't be pinned. When the answer gets lost for one of them, the only way out is to look up the real ID in the cloud and put it back. `lint` knows which kinds you can pin and which you can't.
+
+## The causes in detail
 
 Sooner or later a managed resource hangs. `kubectl get managed` shows it `READY False` for hours, or you deleted it and it never goes away. The usual causes:
 
