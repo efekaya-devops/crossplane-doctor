@@ -109,8 +109,15 @@ func TestRecoverySteps(t *testing.T) {
 		t.Fatalf("externalName for ID kind = %q, want empty", n)
 	}
 	steps = recoverySteps(wedged, "x/demo", "", rec, now)
-	if steps[2].Kind != "check" || steps[2].Patch != "" {
-		t.Errorf("ID kind annotate step must be manual, got %+v", steps[2])
+	hasInput := false
+	for _, s := range steps {
+		if s.Kind == "apply" {
+			t.Errorf("ID kind must have no automatic step without a value, got %+v", s)
+		}
+		hasInput = hasInput || (s.Kind == "input" && s.Patch == "" && strings.Contains(s.Cmd, "--external-name"))
+	}
+	if !hasInput {
+		t.Errorf("ID kind needs a [you, then xdoc] step with the --external-name command: %+v", steps)
 	}
 	if n := externalName(app, "/subscriptions/0/x", rec); n != "/subscriptions/0/x" {
 		t.Errorf("override ignored: %q", n)
@@ -120,5 +127,26 @@ func TestRecoverySteps(t *testing.T) {
 	_ = unstructured.SetNestedField(named.Object, "real-name", "spec", "forProvider", "name")
 	if n := externalName(named, "", nil); n != "real-name" {
 		t.Errorf("externalName = %q, want spec.forProvider.name", n)
+	}
+}
+
+func TestDryRunLine(t *testing.T) {
+	cases := []struct {
+		f    fixer
+		want string
+	}{
+		{fixer{sawApply: true, sawLast: true}, "add --remove-finalizers"},
+		{fixer{sawApply: true}, "--apply performs the [xdoc does] steps."},
+		{fixer{sawLast: true}, "needs --apply --remove-finalizers"},
+		{fixer{}, "every step is for you"},
+	}
+	for _, c := range cases {
+		got := c.f.dryRunLine()
+		if !strings.Contains(got, c.want) {
+			t.Errorf("%+v: %q lacks %q", c.f, got, c.want)
+		}
+		if !c.f.sawLast && strings.Contains(got, "--remove-finalizers") {
+			t.Errorf("%+v: mentions --remove-finalizers without a finalizer step: %q", c.f, got)
+		}
 	}
 }

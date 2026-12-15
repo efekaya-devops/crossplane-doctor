@@ -482,7 +482,10 @@ func cmdScan(args []string) int {
 			fmt.Println("  recovery (run `" + progName() + " fix " + target + "` for the commands):")
 			for _, s := range recoverySteps(probs, target, externalName(u, "", rec), rec, now) {
 				first, _, _ := strings.Cut(s.Title, ". ")
-				fmt.Println(wrap(strings.TrimRight(first, ".:"), fmt.Sprintf("    %-12s ", s.Kind), strings.Repeat(" ", 17), termWidth()))
+				fmt.Println(wrap(strings.TrimRight(first, ".:"), fmt.Sprintf("    %-15s ", stepLabel(s.Kind, false)), strings.Repeat(" ", 20), termWidth()))
+			}
+			if en == "" && has(probs, "create-failed", "create-pending") {
+				fmt.Println(wrap("needs you: the ID of the cloud resource (xdoc cannot guess it). Find it, then run: "+progName()+" fix "+target+" --external-name '<the ID>' --apply", "    ", "    ", termWidth()))
 			}
 			fmt.Println()
 			summary = append(summary, fmt.Sprintf("`%s`: %s", target, strings.Join(codes, ", ")))
@@ -570,6 +573,21 @@ type fixer struct {
 	apply        bool
 	now          time.Time
 	rmFinalizers bool // --remove-finalizers
+
+	sawApply, sawLast bool // some step run so far is [xdoc does] / needs --remove-finalizers
+}
+
+// dryRunLine closes a dry run, naming only the flags that would change something.
+func (f *fixer) dryRunLine() string {
+	switch {
+	case f.sawApply && f.sawLast:
+		return "Dry run: nothing changed. --apply performs the [xdoc does] steps; add --remove-finalizers for the one marked [xdoc does, only with --remove-finalizers]."
+	case f.sawLast:
+		return "Dry run: nothing changed. --apply alone changes nothing here; the only [xdoc does] step needs --apply --remove-finalizers (it deletes finalizers: read its warning first)."
+	case f.sawApply:
+		return "Dry run: nothing changed. --apply performs the [xdoc does] steps."
+	}
+	return "Dry run: nothing changed, and --apply would change nothing: every step is for you (see [you do] and [you, then xdoc])."
 }
 
 type fixResult int
@@ -617,9 +635,14 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 	rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
 	en := externalName(u, extName, rec)
 	steps := recoverySteps(probs, target, en, rec, f.now)
+	for _, s := range steps {
+		f.sawApply = f.sawApply || s.Kind == "apply"
+		f.sawLast = f.sawLast || s.Kind == "last-resort"
+	}
 	fmt.Println("\n" + sty.bold("Steps"))
+	fmt.Println(wrap(stepLegend, "", "", termWidth()) + "\n")
 	for i, s := range steps {
-		prefix := fmt.Sprintf("  %d. [%s] ", i+1, s.Kind)
+		prefix := fmt.Sprintf("  %d. [%s] ", i+1, stepLabel(s.Kind, true))
 		fmt.Println(wrap(s.Title, prefix, strings.Repeat(" ", len(prefix)), termWidth()))
 		if s.Cmd != "" {
 			fmt.Println(strings.Repeat(" ", len(prefix)) + sty.dim("$") + " " + s.Cmd)
@@ -724,8 +747,13 @@ func cmdFix(args []string) int {
 		if err != nil {
 			return fail(err)
 		}
+		if res == fixNoName {
+			fmt.Println("\n" + wrap("Nothing was changed"+map[bool]string{true: "", false: " (dry run)"}[*apply]+": the cloud assigns this resource's ID, so "+progName()+" cannot guess the external-name. Look the ID up (step 3), then run:", "", "", termWidth()))
+			fmt.Printf("  %s fix %s --external-name '<the ID>' --apply\n", progName(), pos[0])
+			return 1
+		}
 		if !*apply && res != fixNothing {
-			fmt.Println("\nDry run: nothing changed. --apply performs the [apply] steps; add --remove-finalizers for the [last-resort] one.")
+			fmt.Println("\n" + f.dryRunLine())
 		}
 		return 0
 	}
@@ -749,7 +777,7 @@ func cmdFix(args []string) int {
 	fmt.Printf("\n%d resource(s) in the plan: %d %s, %d not stuck any more, %d need an externalName, %d failed\n",
 		len(plan.Resources), counts[fixDone], verb, counts[fixNothing], counts[fixNoName], counts[fixFailed])
 	if !*apply {
-		fmt.Println("Dry run: nothing changed. --apply performs the [apply] steps; add --remove-finalizers for the [last-resort] ones marked removeFinalizers: true.")
+		fmt.Println(f.dryRunLine())
 	}
 	switch {
 	case counts[fixFailed] > 0:

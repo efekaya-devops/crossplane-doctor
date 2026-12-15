@@ -343,19 +343,19 @@ clusternopresources.nop.crossplane.io/app-storage (cluster https://0.0.0.0:49965
   create-pending  a create started at 2026-12-14T18:38:21Z never recorded a result. Crossplane will not reconcile or delete this resource until the pending annotation is removed.
   ...
 Steps:
-1. [check] Find the cloud resource in the provider's console or CLI. If it exists, external-name must be its name (or ID). If it does not exist, removing the lock lets the provider carry on: create it again, or finish a pending delete.
-2. [check] If a composition or GitOps tool sets external-name on this object, make sure it sets the same value, or it will undo the next step.
-3. [apply] Point Crossplane at the existing resource, remove the create lock and trigger a reconcile.
+1. [you do] Find the cloud resource in the provider's console or CLI. If it exists, external-name must be its name (or ID). If it does not exist, removing the lock lets the provider carry on: create it again, or finish a pending delete.
+2. [you do] If a composition or GitOps tool sets external-name on this object, make sure it sets the same value, or it will undo the next step.
+3. [xdoc does] Point Crossplane at the existing resource, remove the create lock and trigger a reconcile.
      kubectl annotate clusternopresources.nop.crossplane.io/app-storage crossplane.io/external-name=app-storage crossplane.io/external-create-failed- crossplane.io/external-create-pending- crossplane-doctor/unwedged-at=2026-12-14T18:39:50Z --overwrite
-4. [check] Watch it reconcile. If nothing changes within a few minutes, restart the provider pod.
+4. [you do] Watch it reconcile. If nothing changes within a few minutes, restart the provider pod.
      kubectl get clusternopresources.nop.crossplane.io/app-storage -w
-5. [last-resort] Only after you have confirmed the cloud resource is gone: remove the finalizers so Kubernetes can drop the object. If the cloud resource still exists it becomes orphaned: nothing manages or deletes it any more and it keeps costing money.
+5. [xdoc does, only with --remove-finalizers] Only after you have confirmed the cloud resource is gone: remove the finalizers so Kubernetes can drop the object. If the cloud resource still exists it becomes orphaned: nothing manages or deletes it any more and it keeps costing money.
      kubectl patch clusternopresources.nop.crossplane.io/app-storage --type=merge -p '{"metadata":{"finalizers":[]}}'
 
-Dry run: nothing changed. --apply performs the [apply] steps; add --remove-finalizers for the [last-resort] one.
+Dry run: nothing changed. --apply performs the [xdoc does] steps; add --remove-finalizers for the [xdoc does, only with --remove-finalizers] one.
 ```
 
-With `--apply` it performs the `[apply]` steps through the Kubernetes API, the same patches as the printed commands:
+With `--apply` it performs the `[xdoc does]` steps through the Kubernetes API, the same patches as the printed commands:
 
 ```text
 $ crossplane-doctor fix clusternopresource/app-storage --apply --remove-finalizers
@@ -366,7 +366,7 @@ skipped: the provider can act again now; give it a few minutes to delete the res
 
 A few seconds later the provider had deleted the resource and removed its own finalizer. The finalizer step was held back on purpose: it only runs when you pass `--remove-finalizers` and the same run didn't just unlock the resource.
 
-`fix` never calls a cloud API. The `[check]` steps are yours to do.
+`fix` never calls a cloud API. The `[you do]` steps are yours, and `[you, then xdoc]` is a step xdoc does once you give it a value: find the cloud resource, look up an ID. When a step needs an ID only you can find (a kind where the cloud assigns it), `fix` does nothing for it and prints the command to run once you have the ID: `kubectl xdoc fix <kind>/<name> --external-name '<the ID>' --apply`; it exits 1 so scripts notice.
 
 ### Fixing many resources at once: plan files
 

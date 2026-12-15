@@ -188,7 +188,11 @@ func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) re
 				continue
 			}
 			note := ""
-			if ref, _, _ := unstructured.NestedString(ou.Object, "spec", "compositionRef", "name"); ref != "" {
+			ref, _, _ := unstructured.NestedString(ou.Object, "spec", "compositionRef", "name")
+			if ref == "" { // a claim carries it under spec.crossplane
+				ref, _, _ = unstructured.NestedString(ou.Object, "spec", "crossplane", "compositionRef", "name")
+			}
+			if ref != "" {
 				if ref != u.GetName() {
 					continue
 				}

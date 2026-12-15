@@ -208,23 +208,20 @@ func recoverySteps(probs []problem, target, extName string, rec *record, now tim
 			Patch: string(patch),
 		}
 		if extName == "" {
-			annotate.Kind = "check"
-			annotate.Title = "Point Crossplane at the existing resource and remove the create lock."
+			annotate.Kind = "input"
+			annotate.Title = "Give " + progName() + " the ID you found and it does this step: it sets the external-name, removes the create lock and triggers a reconcile. Run the command below with the real ID."
 			if rec != nil {
-				annotate.Title += fmt.Sprintf(" This kind is %s", rec.Identity)
+				annotate.Title += fmt.Sprintf(" (This kind is %s", rec.Identity)
 				if rec.WedgeReason != "" {
 					annotate.Title += "; " + rec.WedgeReason
 				}
-				annotate.Title += ". Look it up in the cloud and pass the value with --external-name."
-			} else {
-				annotate.Title += " Pass the real external-name with --external-name."
+				annotate.Title += ".)"
 			}
-			placeholder := "<external-name>"
+			placeholder := "<the external-name>"
 			if rec != nil && rec.Identity == "provider-generated" {
-				placeholder = "<full ID>"
+				placeholder = "<the full ID>"
 			}
-			annotate.Cmd = fmt.Sprintf("kubectl annotate %s %s %s- %s- %s=%s --overwrite",
-				target, shq(annExtName+"="+placeholder), annFailed, annPending, annNudge, stamp)
+			annotate.Cmd = fmt.Sprintf("%s fix %s --external-name '%s' --apply", progName(), target, placeholder)
 			annotate.Patch = ""
 		}
 		steps = append(steps, annotate, step{Kind: "check",
@@ -279,3 +276,21 @@ func lookupHints(rec *record) []step {
 	}
 	return nil
 }
+
+// stepLabel says who does a step: the user by hand, or xdoc when --apply is given.
+func stepLabel(kind string, long bool) string {
+	switch kind {
+	case "apply":
+		return "xdoc does"
+	case "input":
+		return "you, then xdoc"
+	case "last-resort":
+		if long {
+			return "xdoc does, only with --remove-finalizers"
+		}
+		return "xdoc (flag)"
+	}
+	return "you do"
+}
+
+const stepLegend = "Steps marked [you do] are advice: nothing runs them, and some need a value only you can find. Steps marked [xdoc does] are carried out by this command when you add --apply. Steps marked [you, then xdoc] need a value from you first (an ID); run the command shown once you have it."

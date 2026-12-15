@@ -116,8 +116,10 @@ Usage: {p} fix <kind>/<name> [-n NAMESPACE] [--apply] [--remove-finalizers]
 
 Prints the recovery steps for one resource, with the exact kubectl commands.
 By default it is a dry run and changes nothing. It never calls a cloud API:
-steps marked [check] (find the resource in the cloud, confirm it is gone) are
-yours to do.
+steps marked [you do] (find the resource in the cloud, confirm it is gone, look
+up an ID) are advice for you; steps marked [xdoc does] are carried out by --apply.
+When a step needs an ID only you can find, fix says so and prints the command to
+run once you have it.
 
 Needs: get on the resource for a dry run; patch on it for --apply (annotations,
 and finalizers only with --remove-finalizers). Patching usually needs a platform
@@ -129,7 +131,7 @@ clusternopresource, ClusterNopResource, clusternopresources.nop.crossplane.io.
 
 Flags:
   -n NAMESPACE         namespace (namespaced managed resources only)
-  --apply              perform the [apply] steps through the Kubernetes API
+  --apply              perform the [xdoc does] steps through the Kubernetes API
   --remove-finalizers  with --apply, also run the last-resort finalizer removal
   --external-name NAME the cloud resource's real name or ID. Needed when the cloud
                        assigns the ID (see '{p} explain <kind>'); otherwise it is
