@@ -30,7 +30,7 @@ Commands:
   lint      check Compositions for external-name problems (offline)
   explain   show how a kind's external-name works (offline)
   hashid    compute a cloud ID that Terraform derives by hashing (offline)
-  version   print the version
+  version   print the version (also --version)
 
 Run '{p} help <command>' for what a command does, its flags and examples.
 Exit codes: 0 nothing found, 1 findings, 2 error.
@@ -197,6 +197,7 @@ Example:
 	"version": `version: print the version
 
 Usage: {p} version
+       {p} --version
 `,
 }
 
