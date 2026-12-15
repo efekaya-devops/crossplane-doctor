@@ -117,7 +117,7 @@ func lintPathOpts(path string, ex exceptions, opts lintOptions) (findings []lint
 		return err
 	}
 	if path == "-" {
-		return findings, skipped, check("<stdin>", os.Stdin)
+		return findings, skipped, check("stdin", os.Stdin)
 	}
 	info, serr := os.Stat(path)
 	if serr != nil {
@@ -514,7 +514,7 @@ func lintCluster(kctx string, ex exceptions) (findings []lintFinding, skipped []
 		return nil, nil, clusterErr(err, cluster)
 	}
 	for _, comp := range list.Items {
-		f, n := lintComposition("cluster", comp, ex)
+		f, n := lintComposition("Composition/"+comp.GetName(), comp, ex)
 		findings, skipped = append(findings, f...), append(skipped, n...)
 	}
 	if len(list.Items) == 0 {

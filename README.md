@@ -100,7 +100,7 @@ Exit codes for all commands: 0 nothing found, 1 findings (and an ambiguous `expl
 ### lint
 
 ```sh
-crossplane-doctor lint [--exclude GLOB] [--no-gitignore] [<dir|file|->]
+crossplane-doctor lint [--exclude GLOB] [--no-gitignore] [--render [--env FILE]] [<dir|file|->]
 crossplane-doctor lint --cluster [--context NAME]
 ```
 
@@ -151,7 +151,13 @@ patches:
     toFieldPath: metadata.annotations[crossplane.io/external-name]
 ```
 
-What `lint` cannot read: steps of `function-go-templating` and similar functions build resources from templates. The report counts the steps it skipped and warns, as "possible problems", about known kinds in a template that never mention an external-name annotation (the template is not analysed, so check those by hand). Functions that create no resources, such as `function-environment-configs`, are not counted. To cover templated resources fully, lint the rendered output instead:
+What `lint` cannot read: steps of `function-go-templating` and similar functions build resources from templates. The report counts the steps it skipped and warns, as "possible problems", about known kinds in a template that never mention an external-name annotation (the template is not analysed, so check those by hand). Functions that create no resources, such as `function-environment-configs`, are not counted. To cover templated resources, let lint render them for you:
+
+```sh
+crossplane-doctor lint --render
+```
+
+It needs the `crossplane` CLI and Docker, and no file names. It finds, under the directory, the Compositions lint cannot read, an example XR or claim for each (matched through the XRD), the `Function` documents and the `EnvironmentConfig`s, runs `crossplane render` for each Composition (four at a time) and lints the result. The report ends with what happened to each Composition: rendered, failed, or no example found (add an example next to it). If several examples or EnvironmentConfigs match, the first is used and the report says so; `--env FILE` picks the EnvironmentConfig file. You can still do it by hand for one Composition:
 
 ```sh
 crossplane render xr.yaml composition.yaml functions.yaml | crossplane-doctor lint -

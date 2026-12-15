@@ -1,12 +1,15 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
+
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 // termWidth is where long lines wrap; COLUMNS overrides it.
@@ -87,7 +90,7 @@ func composes(fn string) bool {
 
 // printLintReport writes the findings grouped by file, then a summary.
 // It returns the number of problems (possible problems are not counted).
-func printLintReport(w io.Writer, st style, findings []lintFinding, skipped []string, checked int) int {
+func printLintReport(w io.Writer, st style, findings []lintFinding, skipped []string, checked int, rendered bool) int {
 	width := termWidth()
 	var problems, maybes []lintFinding
 	for _, f := range findings {
@@ -168,10 +171,48 @@ func printLintReport(w io.Writer, st style, findings []lintFinding, skipped []st
 		}
 		sortStrings(parts)
 		fmt.Fprintln(w)
-		fmt.Fprintln(w, wrap("Not checked: "+strings.Join(parts, ", ")+". These functions build resources from code or templates, which lint does not read, so what they create is not covered. To cover it, lint the rendered output instead:", "", "  ", width))
-		fmt.Fprintln(w, "  crossplane render xr.yaml composition.yaml functions.yaml | "+progName()+" lint -")
+		if rendered {
+			fmt.Fprintln(w, wrap("Not checked: "+strings.Join(parts, ", ")+". These Compositions could not be rendered (see above), so what their functions create is not covered.", "", "  ", width))
+		} else {
+			fmt.Fprintln(w, wrap("Not checked: "+strings.Join(parts, ", ")+". These functions build resources from code or templates, which lint does not read, so what they create is not covered. Let lint render them for you (needs the crossplane CLI and Docker):", "", "  ", width))
+			fmt.Fprintln(w, "  "+progName()+" lint --render")
+			fmt.Fprintln(w, wrap("Or lint rendered output yourself:", "", "  ", width))
+			fmt.Fprintln(w, "  crossplane render xr.yaml composition.yaml functions.yaml | "+progName()+" lint -")
+		}
 	}
 	return len(problems)
 }
 
 func sortStrings(s []string) { slices.Sort(s) }
+
+// printRenderSummary says what happened to each Composition lint tried to render.
+func printRenderSummary(w io.Writer, st style, outcomes []renderOutcome) {
+	if len(outcomes) == 0 {
+		return
+	}
+	width := termWidth()
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, st.bold("Rendered with crossplane render"))
+	for _, o := range outcomes {
+		name := o.Job.Name
+		switch {
+		case o.Err == nil:
+			line := "  " + st.green("✓") + " " + name
+			if o.Job.Example != nil {
+				line += st.dim("  (example: " + o.Job.Example.File + ")")
+			}
+			fmt.Fprintln(w, line)
+		case errors.Is(o.Err, errNoExample):
+			typeKind, _, _ := unstructured.NestedString(o.Job.Comp.Doc, "spec", "compositeTypeRef", "kind")
+			fmt.Fprintln(w, wrap(name+": no example found. Add an example "+typeKind+" (or its claim) in the same directory tree.", "  "+st.yellow("–")+" ", "    ", width))
+		default:
+			fmt.Fprintln(w, wrap(name+": "+o.Err.Error(), "  "+st.red("✗")+" ", "    ", width))
+		}
+		for _, n := range o.Job.Notes {
+			fmt.Fprintln(w, wrap(n, "      "+st.dim("note")+" ", "           ", width))
+		}
+		if len(o.Job.Missing) > 0 {
+			fmt.Fprintln(w, wrap("no Function document found for: "+strings.Join(o.Job.Missing, ", "), "      "+st.dim("note")+" ", "           ", width))
+		}
+	}
+}

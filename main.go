@@ -106,9 +106,14 @@ func cmdLint(args []string) int {
 	var excludes multiFlag
 	fs.Var(&excludes, "exclude", "leave out files or directories matching this glob (repeatable)")
 	noGitignore := fs.Bool("no-gitignore", false, "also check files that .gitignore lists")
+	doRender := fs.Bool("render", false, "also render the Compositions lint cannot read, with crossplane render (needs the crossplane CLI and Docker)")
+	envFile := fs.String("env", "", "with --render: an EnvironmentConfig file to use instead of the ones found")
 	fromCluster := fs.Bool("cluster", false, "check the Compositions installed in the cluster instead of files")
 	kctx := fs.String("context", "", "with --cluster: kubeconfig context (default: current)")
 	pos, err := parse(fs, args)
+	if err == nil && *doRender && (*fromCluster || (len(pos) == 1 && pos[0] == "-")) {
+		err = errors.New("--render works on a directory, not with --cluster or stdin")
+	}
 	if err != nil || len(pos) > 1 || (*fromCluster && len(pos) != 0) {
 		return badUsage("lint", errOr(err, "lint takes one path (a directory, a file, or - for stdin), or --cluster, not both"))
 	}
@@ -118,6 +123,7 @@ func cmdLint(args []string) int {
 	}
 	var findings []lintFinding
 	var skipped []string
+	var outcomes []renderOutcome
 	switch {
 	case *fromCluster:
 		findings, skipped, err = lintCluster(*kctx, ex)
@@ -128,7 +134,19 @@ func cmdLint(args []string) int {
 		} else {
 			fmt.Fprintln(os.Stderr, "linting the current directory (pass a path to lint another one, or --cluster for the installed Compositions)")
 		}
-		findings, skipped, err = lintPathOpts(path, ex, lintOptions{Exclude: excludes, NoGitignore: *noGitignore})
+		opts := lintOptions{Exclude: excludes, NoGitignore: *noGitignore}
+		findings, skipped, err = lintPathOpts(path, ex, opts)
+		if err == nil && *doRender {
+			if fi, serr := os.Stat(path); serr != nil || !fi.IsDir() {
+				return badUsage("lint", "--render needs a directory")
+			}
+			var rerr error
+			outcomes, _, rerr = lintRender(path, opts, ex, *envFile, os.Stderr)
+			if rerr != nil {
+				return fail(rerr)
+			}
+			findings, skipped = mergeRender(findings, skipped, outcomes, ex)
+		}
 	}
 	var unreadable []string
 	for i := 0; i < len(skipped); {
@@ -146,7 +164,8 @@ func cmdLint(args []string) int {
 		fmt.Fprintf(os.Stderr, "note: left out %d file(s) listed in .gitignore or --exclude (--no-gitignore includes the ignored ones)\n", lintIgnored)
 	}
 	st := newStyle(os.Stdout)
-	problems := printLintReport(os.Stdout, st, findings, skipped, linted)
+	problems := printLintReport(os.Stdout, st, findings, skipped, linted, *doRender)
+	printRenderSummary(os.Stdout, st, outcomes)
 	if err != nil {
 		return fail(err)
 	}

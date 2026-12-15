@@ -167,6 +167,7 @@ Exit codes: 0 done or nothing to do, 1 (with --file) some entries still need an 
 	"lint": `lint: check Compositions for external-name problems
 
 Usage: {p} lint [--exceptions FILE] [<dir|file|->]
+       {p} lint --render [--env FILE] [<dir>]
        {p} lint --cluster [--context NAME]
 
 Checks every composed resource of a provider the identity dataset covers. It
@@ -178,8 +179,11 @@ reports:
 
 What it cannot read: steps of function-go-templating and similar functions build
 resources from templates. It lists how many it skipped, and warns about known
-kinds in a template that never mention an external-name. To cover them fully,
-lint the rendered output (see the last example).
+kinds in a template that never mention an external-name. --render covers them:
+it finds the Compositions, an example XR or claim for each (matched through the
+XRD), the Function documents and the EnvironmentConfigs under the directory,
+renders each Composition with crossplane render (four at a time) and lints the
+result. You do not name any file.
 
 Two ways to say what to check:
   files    a directory (searched recursively), a file, or - for stdin. With no
@@ -196,6 +200,10 @@ Flags:
                        --exclude archive (repeatable)
   --no-gitignore       also check files that .gitignore lists (by default, inside a
                        git work tree, they are left out)
+  --render             also render the Compositions lint cannot read (function-go-templating
+                       and similar) with crossplane render, and lint the result. Needs the
+                       crossplane CLI and Docker
+  --env FILE           with --render: an EnvironmentConfig file to use instead of the ones found
   --cluster            check the installed Compositions instead of files
   --context NAME       with --cluster: kubeconfig context (default: the current one)
   --exceptions FILE    override the identity dataset for the kinds in FILE, for
@@ -211,6 +219,9 @@ Examples:
   # a directory, or one file
   {p} lint compositions/
   {p} lint compositions/webapp.yaml
+
+  # everything under the current directory, including templated Compositions
+  {p} lint --render
 
   # what is installed on a cluster right now
   {p} lint --cluster --context my-dev-cluster

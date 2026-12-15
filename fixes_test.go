@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -192,10 +193,94 @@ func TestWrapAndReport(t *testing.T) {
 	n := printLintReport(&b, style{}, []lintFinding{
 		{File: "a.yaml", Comp: "c", Step: "s", Res: "r", Kind: "Subnet", Prob: &pinProblem{What: "bad", Why: "because", Fix: "do this"}},
 		{File: "a.yaml", Comp: "c", Step: "t", Kind: "Account", Maybe: true, Msg: "Account in a template"},
-	}, []string{"function-go-templating", "function-environment-configs"}, 5)
+	}, []string{"function-go-templating", "function-environment-configs"}, 5, false)
 	s := b.String()
 	if n != 1 || !strings.Contains(s, "✗ c › s › r (Subnet)") || !strings.Contains(s, "Possible problems") ||
 		!strings.Contains(s, "1 function-go-templating step(s)") || strings.Contains(s, "environment-configs") {
 		t.Errorf("n=%d report:\n%s", n, s)
+	}
+}
+
+// A fake crossplane CLI that prints a rendered, unpinned LinuxWebApp.
+func fakeCrossplane(t *testing.T, fail bool) {
+	t.Helper()
+	bin := t.TempDir()
+	body := "#!/bin/sh\ncat <<'YAML'\napiVersion: web.azure.upbound.io/v1beta1\nkind: LinuxWebApp\nmetadata:\n  name: rendered-app\n  annotations:\n    crossplane.io/composition-resource-name: app\nYAML\n"
+	if fail {
+		body = "#!/bin/sh\necho 'crossplane: error: boom' >&2\nexit 1\n"
+	}
+	if err := os.WriteFile(filepath.Join(bin, "crossplane"), []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("DOCKER_HOST", "unix:///nonexistent")
+}
+
+func renderFixture(t *testing.T) string {
+	dir := t.TempDir()
+	files := map[string]string{
+		"xrd.yaml":   "apiVersion: apiextensions.crossplane.io/v1\nkind: CompositeResourceDefinition\nmetadata: {name: xapps.platform.example.org}\nspec:\n  group: platform.example.org\n  names: {kind: XApp}\n  claimNames: {kind: App}\n",
+		"comp.yaml":  "apiVersion: apiextensions.crossplane.io/v1\nkind: Composition\nmetadata: {name: apps}\nspec:\n  compositeTypeRef: {apiVersion: platform.example.org/v1alpha1, kind: XApp}\n  pipeline:\n    - step: render\n      functionRef: {name: function-go-templating}\n      input: {apiVersion: gotemplating.fn.crossplane.io/v1beta1, kind: GoTemplate, source: Inline, inline: {template: \"x\"}}\n",
+		"fn.yaml":    "apiVersion: pkg.crossplane.io/v1\nkind: Function\nmetadata: {name: function-go-templating}\nspec: {package: example.org/fn:v1}\n",
+		"env.yaml":   "apiVersion: apiextensions.crossplane.io/v1beta1\nkind: EnvironmentConfig\nmetadata: {name: env}\n",
+		"claim.yaml": "apiVersion: platform.example.org/v1alpha1\nkind: App\nmetadata: {name: demo, namespace: default}\nspec: {}\n",
+	}
+	for n, c := range files {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestPlanRendersFindsEverything(t *testing.T) {
+	dir := renderFixture(t)
+	plan := planRenders(dir, lintOptions{NoGitignore: true}, exceptions{}, "")
+	if len(plan.Jobs) != 1 || plan.Jobs[0].Name != "apps" || plan.Jobs[0].Example == nil || filepath.Base(plan.Jobs[0].Example.File) != "claim.yaml" {
+		t.Fatalf("plan = %+v", plan.Jobs)
+	}
+	if len(plan.Jobs[0].Functions) != 1 || len(plan.Jobs[0].Missing) != 0 || len(plan.Envs) != 1 {
+		t.Errorf("functions/env not found: %+v envs=%d", plan.Jobs[0], len(plan.Envs))
+	}
+}
+
+func TestLintRenderEndToEnd(t *testing.T) {
+	fakeCrossplane(t, false)
+	dir := renderFixture(t)
+	opts := lintOptions{NoGitignore: true}
+	static, skipped, err := lintPathOpts(dir, exceptions{}, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outcomes, _, err := lintRender(dir, opts, exceptions{}, "", io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	findings, left := mergeRender(static, skipped, outcomes, exceptions{})
+	if len(findings) != 1 || findings[0].Comp != "apps" || findings[0].Kind != "LinuxWebApp" || filepath.Base(findings[0].File) != "comp.yaml" {
+		t.Errorf("findings = %+v", findings)
+	}
+	for _, s := range left {
+		if composes(s) {
+			t.Errorf("rendered Composition should not leave skipped steps: %v", left)
+		}
+	}
+}
+
+func TestLintRenderFailureKeepsSkippedSteps(t *testing.T) {
+	fakeCrossplane(t, true)
+	dir := renderFixture(t)
+	opts := lintOptions{NoGitignore: true}
+	static, skipped, _ := lintPathOpts(dir, exceptions{}, opts)
+	outcomes, _, err := lintRender(dir, opts, exceptions{}, "", io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outcomes) != 1 || outcomes[0].Err == nil || !strings.Contains(outcomes[0].Err.Error(), "boom") {
+		t.Fatalf("outcomes = %+v", outcomes)
+	}
+	_, left := mergeRender(static, skipped, outcomes, exceptions{})
+	if len(left) == 0 {
+		t.Error("a Composition that could not be rendered must stay in the not-checked list")
 	}
 }
