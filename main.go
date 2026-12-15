@@ -24,37 +24,29 @@ import (
 
 var version = "dev"
 
-const usage = `crossplane-doctor finds and explains stuck Crossplane managed resources.
-
-Usage:
-  crossplane-doctor lint [--exceptions FILE] <dir|file|->
-  crossplane-doctor scan [--older-than 15m] [--slack-webhook URL] [--context NAME]
-  crossplane-doctor fix <kind>/<name> [-n NAMESPACE] [--apply] [--remove-finalizers]
-                        [--external-name NAME] [--context NAME]
-  crossplane-doctor explain <Kind|group/Kind|terraform_type> [-o json]
-  crossplane-doctor hashid nacl-rule --nacl ID --rule N --egress=true|false --protocol P
-  crossplane-doctor version
-
-lint   checks Composition YAML (or rendered managed resources) for external-name problems.
-scan   lists stuck managed resources in the current cluster. Read-only.
-fix    prints the recovery steps for one resource. --apply performs the
-       Kubernetes-side ones (annotations; finalizers only with --remove-finalizers).
-       It never calls a cloud API.
-explain prints what the identity dataset knows about a kind: how its
-       external-name is derived, whether pinning helps, and known upstream issues.
-hashid computes a cloud ID the Terraform provider derives by hashing
-       (nacl-rule: the network ACL rule ID).
-
-The --exceptions file overrides the identity dataset for the kinds it lists,
-for providers the dataset does not cover.
-
-Exit codes: 0 nothing found, 1 findings, 2 error.
-`
+var usage = usageText()
 
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
+	}
+	if os.Args[1] == "help" || os.Args[1] == "-h" || os.Args[1] == "--help" {
+		if len(os.Args) > 2 {
+			if h, ok := helpFor(os.Args[2]); ok {
+				fmt.Print(h)
+				return
+			}
+			fmt.Fprintf(os.Stderr, "no help for %q\n\n", os.Args[2])
+			fmt.Fprint(os.Stderr, usage)
+			os.Exit(2)
+		}
+		fmt.Print(usage)
+		return
+	}
+	if h, ok := helpFor(os.Args[1]); ok && wantsHelp(os.Args[2:]) {
+		fmt.Print(h)
+		return
 	}
 	var code int
 	switch args := os.Args[2:]; os.Args[1] {
@@ -70,8 +62,6 @@ func main() {
 		code = cmdHashid(args)
 	case "version", "--version":
 		fmt.Println(version)
-	case "help", "-h", "--help":
-		fmt.Print(usage)
 	default:
 		fmt.Fprint(os.Stderr, usage)
 		code = 2
