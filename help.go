@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -214,4 +215,25 @@ func wantsHelp(args []string) bool {
 		}
 	}
 	return false
+}
+
+// badUsage prints what is wrong and the command's Usage lines to stderr, not
+// the whole overview, and returns the exit code 2.
+func badUsage(cmd, msg string) int {
+	fmt.Fprintf(os.Stderr, "error: %s\n\n", msg)
+	if h, ok := helpFor(cmd); ok {
+		if _, rest, found := strings.Cut(h, "Usage:"); found {
+			block, _, _ := strings.Cut(rest, "\n\n")
+			fmt.Fprintf(os.Stderr, "Usage:%s\n\n", block)
+		}
+	}
+	fmt.Fprintf(os.Stderr, "Run '%s help %s' for the flags and examples.\n", progName(), cmd)
+	return 2
+}
+
+func errOr(err error, def string) string {
+	if err != nil {
+		return err.Error()
+	}
+	return def
 }

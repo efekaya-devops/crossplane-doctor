@@ -4,15 +4,13 @@ import (
 	"flag"
 	"fmt"
 	"hash/crc32"
-	"os"
 	"strconv"
 )
 
 // cmdHashid computes cloud IDs the Terraform provider derives by hashing.
 func cmdHashid(args []string) int {
 	if len(args) == 0 || args[0] != "nacl-rule" {
-		fmt.Fprint(os.Stderr, usage)
-		return 2
+		return badUsage("hashid", "hashid needs a subcommand; the only one is nacl-rule")
 	}
 	fs := flag.NewFlagSet("hashid nacl-rule", flag.ContinueOnError)
 	nacl := fs.String("nacl", "", "the network ACL's ID (acl-...)")
@@ -20,9 +18,13 @@ func cmdHashid(args []string) int {
 	egress := fs.Bool("egress", false, "true for an egress rule, false for ingress")
 	protocol := fs.String("protocol", "", "the protocol exactly as configured (e.g. -1, tcp, 6)")
 	pos, err := parse(fs, args[1:])
-	if err != nil || len(pos) != 0 || *nacl == "" || *protocol == "" {
-		fmt.Fprint(os.Stderr, usage)
-		return 2
+	switch {
+	case err != nil:
+		return badUsage("hashid", err.Error())
+	case len(pos) != 0:
+		return badUsage("hashid", "unexpected argument "+pos[0])
+	case *nacl == "" || *protocol == "":
+		return badUsage("hashid", "--nacl and --protocol are required")
 	}
 	fmt.Println(naclRuleID(*nacl, *rule, *egress, *protocol))
 	return 0

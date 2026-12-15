@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"os"
 	"regexp"
 	"strings"
 )
@@ -15,8 +14,7 @@ func cmdExplain(args []string) int {
 	out := fs.String("o", "", "output format: text or json")
 	pos, err := parse(fs, args)
 	if err != nil || len(pos) != 1 {
-		fmt.Fprint(os.Stderr, usage)
-		return 2
+		return badUsage("explain", errOr(err, "explain needs exactly one argument: a kind, group/Kind or Terraform type"))
 	}
 	if *out != "" && *out != "text" && *out != "json" {
 		return fail(fmt.Errorf("unknown output format %q (want text or json)", *out))

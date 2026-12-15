@@ -49,3 +49,18 @@ func TestEveryCommandHasHelpWithExample(t *testing.T) {
 		}
 	}
 }
+
+func TestBadUsageShowsOnlyThatCommand(t *testing.T) {
+	r, w, _ := os.Pipe()
+	old := os.Stderr
+	os.Stderr = w
+	code := badUsage("lint", "lint needs one argument")
+	w.Close()
+	os.Stderr = old
+	b := make([]byte, 4096)
+	n, _ := r.Read(b)
+	out := string(b[:n])
+	if code != 2 || !strings.Contains(out, "error: lint needs one argument") || !strings.Contains(out, "Usage: ") || strings.Contains(out, "Commands:") {
+		t.Errorf("code %d, output:\n%s", code, out)
+	}
+}

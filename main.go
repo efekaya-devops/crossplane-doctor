@@ -63,6 +63,7 @@ func main() {
 	case "version", "--version":
 		fmt.Println(version)
 	default:
+		fmt.Fprintf(os.Stderr, "error: unknown command %q\n\n", os.Args[1])
 		fmt.Fprint(os.Stderr, usage)
 		code = 2
 	}
@@ -94,8 +95,7 @@ func cmdLint(args []string) int {
 	exPath := fs.String("exceptions", "", "override the identity dataset for the kinds it lists (optional)")
 	pos, err := parse(fs, args)
 	if err != nil || len(pos) != 1 {
-		fmt.Fprint(os.Stderr, usage)
-		return 2
+		return badUsage("lint", errOr(err, "lint needs one argument: a directory, a file, or - for stdin"))
 	}
 	ex, err := loadExceptions(*exPath)
 	if err != nil {
@@ -193,8 +193,7 @@ func cmdScan(args []string) int {
 	webhook := fs.String("slack-webhook", os.Getenv("SLACK_WEBHOOK_URL"), "post a summary to this Slack incoming webhook (default $SLACK_WEBHOOK_URL)")
 	kctx := fs.String("context", "", "kubeconfig context (default: current)")
 	if pos, err := parse(fs, args); err != nil || len(pos) != 0 {
-		fmt.Fprint(os.Stderr, usage)
-		return 2
+		return badUsage("scan", errOr(err, "scan takes no arguments, only flags"))
 	}
 	dc, _, err := kube(*kctx)
 	if err != nil {
@@ -296,8 +295,7 @@ func cmdFix(args []string) int {
 	kctx := fs.String("context", "", "kubeconfig context (default: current)")
 	pos, err := parse(fs, args)
 	if err != nil || len(pos) != 1 || !strings.Contains(pos[0], "/") {
-		fmt.Fprint(os.Stderr, usage)
-		return 2
+		return badUsage("fix", errOr(err, "fix needs <kind>/<name>, for example subnets.ec2.aws.upbound.io/my-subnet"))
 	}
 	typeArg, name, _ := strings.Cut(pos[0], "/")
 	dc, host, err := kube(*kctx)
