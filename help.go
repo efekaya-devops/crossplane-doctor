@@ -170,7 +170,7 @@ Examples:
   {p} explain ec2.aws.upbound.io/Subnet
   {p} explain Subnet -o json
 
-Exit codes: 0 found, 1 not found or ambiguous, 2 error.
+Exit codes: 0 found, 1 ambiguous, 2 not found or error.
 `,
 	"hashid": `hashid: compute a cloud ID that Terraform derives by hashing
 

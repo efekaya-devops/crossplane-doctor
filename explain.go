@@ -2,15 +2,19 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"regexp"
+	"slices"
 	"strings"
 )
 
 // cmdExplain prints what the identity dataset knows about one kind.
 func cmdExplain(args []string) int {
 	fs := flag.NewFlagSet("explain", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
 	out := fs.String("o", "", "output format: text or json")
 	pos, err := parse(fs, args)
 	if err != nil || len(pos) != 1 {
@@ -22,7 +26,11 @@ func cmdExplain(args []string) int {
 	matches := matchRecords(pos[0])
 	switch len(matches) {
 	case 0:
-		return fail(fmt.Errorf("no record matches %q", pos[0]))
+		msg := fmt.Sprintf("no record matches %q", pos[0])
+		if near := nearKinds(pos[0]); len(near) > 0 {
+			msg += "; similar: " + strings.Join(near, ", ")
+		}
+		return fail(errors.New(msg))
 	case 1:
 	default:
 		fmt.Printf("%q matches several kinds:\n", pos[0])
@@ -104,9 +112,9 @@ func printExplain(r *record) {
 	fmt.Println()
 	switch {
 	case r.Identity == "provider-generated" && r.Provider == "provider-upjet-azure":
-		fmt.Println("Pin only the full ARM ID (/subscriptions/...), never a bare name. If the provider loses the ID, find it in Azure and set it (see `crossplane-doctor fix`).")
+		fmt.Println("Pin only the full ARM ID (/subscriptions/...), never a bare name. If the provider loses the ID, find it in Azure and set it (see `" + progName() + " fix`).")
 	case r.Identity == "provider-generated":
-		fmt.Println("Do not pin. If the provider loses the ID, find it in the cloud and set it (see `crossplane-doctor fix`).")
+		fmt.Println("Do not pin. If the provider loses the ID, find it in the cloud and set it (see `" + progName() + " fix`).")
 	case r.Pinnable:
 		fmt.Println("Pin it in the composition from the same field that sets the name.")
 	default:
@@ -134,4 +142,26 @@ func upstreamRule(r *record) string {
 		}
 	}
 	return r.UpstreamFunc + "(" + strings.Join(args, ", ") + ")"
+}
+
+// nearKinds lists up to five kinds or Terraform types that contain arg, for
+// the "no record matches" message.
+func nearKinds(arg string) []string {
+	_, kind, ok := strings.Cut(arg, "/")
+	if !ok {
+		kind = arg
+	}
+	kind = strings.ToLower(kind)
+	var out []string
+	for _, r := range allRecords() {
+		ref := kindRefOf(r)
+		if strings.Contains(strings.ToLower(ref.Kind), kind) || strings.Contains(r.TerraformType, kind) {
+			out = append(out, ref.Group+"/"+ref.Kind)
+		}
+	}
+	slices.Sort(out)
+	if len(out) > 5 {
+		out = out[:5]
+	}
+	return out
 }

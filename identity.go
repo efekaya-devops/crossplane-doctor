@@ -22,6 +22,7 @@ type record struct {
 	UpstreamArgs    []string     `json:"upstreamArgs"`
 	Identity        string       `json:"identity"`
 	ExternalNameIs  string       `json:"externalNameIs"`
+	BaseClass       string       `json:"baseClass"`
 	IDTemplate      string       `json:"idTemplate"`
 	Pinnable        bool         `json:"pinnable"`
 	WedgeRisk       string       `json:"wedgeRisk"`

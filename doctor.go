@@ -133,24 +133,44 @@ func has(probs []problem, codes ...string) bool {
 }
 
 // externalName picks the name to point Crossplane at: an explicit override,
-// then the current annotation, then spec.forProvider.name, then metadata.name.
+// then the current annotation, then the spec field the kind's external-name
+// stands for (from the identity dataset, default name), then metadata.name.
 // For provider-generated kinds only an override or the current annotation
 // counts; guessing a bare name there is what breaks them.
 func externalName(u *unstructured.Unstructured, override string, rec *record) string {
 	if override != "" {
 		return override
 	}
-	cur := u.GetAnnotations()[annExtName]
-	if rec != nil && rec.Identity == "provider-generated" {
-		return cur // may be "" — the caller turns that into a check step
-	}
-	if cur != "" {
+	if cur := u.GetAnnotations()[annExtName]; cur != "" {
 		return cur
 	}
-	if n, _, _ := unstructured.NestedString(u.Object, "spec", "forProvider", "name"); n != "" {
+	field := "name"
+	if rec != nil {
+		if rec.Identity == "provider-generated" || rec.BaseClass == "provider-generated" {
+			return "" // the cloud assigns the ID; the caller turns "" into a check step
+		}
+		if rec.Pinnable && rec.ExternalNameIs != "" && rec.ExternalNameIs != "cloud-generated ID" {
+			field = rec.ExternalNameIs
+		}
+	}
+	// The provider fills the field the external-name stands for from
+	// metadata.name when the spec leaves it out, so fall back to that.
+	if n, _, _ := unstructured.NestedString(u.Object, "spec", "forProvider", camel(field)); n != "" {
 		return n
 	}
 	return u.GetName()
+}
+
+// camel turns a Terraform field name (fargate_profile_name) into the
+// camelCase JSON name the provider's CRD uses (fargateProfileName).
+func camel(s string) string {
+	parts := strings.Split(s, "_")
+	for i := 1; i < len(parts); i++ {
+		if parts[i] != "" {
+			parts[i] = strings.ToUpper(parts[i][:1]) + parts[i][1:]
+		}
+	}
+	return strings.Join(parts, "")
 }
 
 var shellSafe = regexp.MustCompile(`^[A-Za-z0-9._/:=@%+-]+$`)
@@ -255,7 +275,7 @@ func lookupHints(rec *record) []step {
 	case rec.TerraformType == "aws_network_acl_rule":
 		return []step{{Kind: "check",
 			Title: "Compute the rule's cloud ID offline:",
-			Cmd:   "crossplane-doctor hashid nacl-rule --nacl <acl-id> --rule <number> --egress=<true|false> --protocol <protocol as written in the MR>"}}
+			Cmd:   progName() + " hashid nacl-rule --nacl <acl-id> --rule <number> --egress=<true|false> --protocol <protocol as written in the MR>"}}
 	}
 	return nil
 }

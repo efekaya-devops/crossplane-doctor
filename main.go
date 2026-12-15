@@ -8,12 +8,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"slices"
 	"strings"
 	"time"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -92,6 +94,7 @@ func fail(err error) int {
 
 func cmdLint(args []string) int {
 	fs := flag.NewFlagSet("lint", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
 	exPath := fs.String("exceptions", "", "override the identity dataset for the kinds it lists (optional)")
 	pos, err := parse(fs, args)
 	if err != nil || len(pos) != 1 {
@@ -102,6 +105,18 @@ func cmdLint(args []string) int {
 		return fail(err)
 	}
 	findings, skipped, err := lintPath(pos[0], ex)
+	var unreadable []string
+	for i := 0; i < len(skipped); {
+		if strings.HasPrefix(skipped[i], fileSkip) {
+			unreadable = append(unreadable, strings.TrimPrefix(skipped[i], fileSkip))
+			skipped = slices.Delete(skipped, i, i+1)
+			continue
+		}
+		i++
+	}
+	for _, u := range unreadable {
+		fmt.Fprintln(os.Stderr, "note: skipped, not valid YAML:", u)
+	}
 	if len(skipped) > 0 {
 		count := map[string]int{}
 		for _, fn := range skipped {
@@ -124,7 +139,11 @@ func cmdLint(args []string) int {
 		fmt.Printf("\n%d external-name problem(s) found\n", len(findings))
 		return 1
 	}
-	fmt.Println("ok: no external-name problems found")
+	if linted == 0 {
+		fmt.Println("note: found no composed resources of the providers in the identity dataset, so nothing was checked")
+		return 0
+	}
+	fmt.Printf("ok: %d composed resource(s) checked, no external-name problems found\n", linted)
 	return 0
 }
 
@@ -142,16 +161,38 @@ func (t mrType) target(u *unstructured.Unstructured) string {
 	return s
 }
 
+// kube returns a client for the kubeconfig context kctx (default: current),
+// and a short description of the cluster it points at, for messages.
 func kube(kctx string) (dynamic.Interface, string, error) {
-	cfg, err := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
+	cc := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
 		clientcmd.NewDefaultClientConfigLoadingRules(),
-		&clientcmd.ConfigOverrides{CurrentContext: kctx}).ClientConfig()
+		&clientcmd.ConfigOverrides{CurrentContext: kctx})
+	cfg, err := cc.ClientConfig()
 	if err != nil {
 		return nil, "", err
 	}
 	cfg.QPS, cfg.Burst = 50, 100 // providers install hundreds of CRDs
 	dc, err := dynamic.NewForConfig(cfg)
-	return dc, cfg.Host, err
+	name := kctx
+	if raw, rerr := cc.RawConfig(); rerr == nil && name == "" {
+		name = raw.CurrentContext
+	}
+	return dc, fmt.Sprintf("context %s, %s", name, cfg.Host), err
+}
+
+// clusterErr explains a failed API call in terms the user can act on.
+func clusterErr(err error, cluster string) error {
+	switch {
+	case apierrors.IsForbidden(err), apierrors.IsUnauthorized(err):
+		return fmt.Errorf("not allowed to read %s: %w\nscan and fix need to list CustomResourceDefinitions and the managed resources (the crossplane-view ClusterRole covers the resources)", cluster, err)
+	case apierrors.IsNotFound(err) || apierrors.IsTimeout(err) || apierrors.IsServerTimeout(err):
+		return err
+	}
+	var status apierrors.APIStatus
+	if errors.As(err, &status) {
+		return err
+	}
+	return fmt.Errorf("cannot reach the cluster (%s): %w\nIs it running? Check `kubectl get nodes`, or pick another cluster with --context", cluster, err)
 }
 
 // managedTypes returns every CRD in the "managed" category, the same set
@@ -189,27 +230,34 @@ func managedTypes(ctx context.Context, dc dynamic.Interface) ([]mrType, error) {
 
 func cmdScan(args []string) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
 	olderThan := fs.Duration("older-than", 15*time.Minute, "only report problems older than this")
 	webhook := fs.String("slack-webhook", os.Getenv("SLACK_WEBHOOK_URL"), "post a summary to this Slack incoming webhook (default $SLACK_WEBHOOK_URL)")
 	kctx := fs.String("context", "", "kubeconfig context (default: current)")
 	if pos, err := parse(fs, args); err != nil || len(pos) != 0 {
 		return badUsage("scan", errOr(err, "scan takes no arguments, only flags"))
 	}
-	dc, _, err := kube(*kctx)
+	dc, cluster, err := kube(*kctx)
 	if err != nil {
 		return fail(err)
 	}
+	fmt.Fprintf(os.Stderr, "scanning %s\n", cluster)
 	ctx := context.Background()
 	mrTypes, err := managedTypes(ctx, dc)
 	if err != nil {
-		return fail(err)
+		return fail(clusterErr(err, cluster))
+	}
+	if len(mrTypes) == 0 {
+		return fail(fmt.Errorf("no Crossplane managed resource types found on %s; is Crossplane with a provider installed on this cluster?", cluster))
 	}
 
 	now := time.Now()
 	var summary []string
+	listFailed := 0
 	for _, t := range mrTypes {
 		list, err := dc.Resource(t.gvr).Namespace("").List(ctx, metav1.ListOptions{})
 		if err != nil {
+			listFailed++
 			fmt.Fprintf(os.Stderr, "warning: list %s: %v\n", t.gvr, err)
 			continue
 		}
@@ -227,17 +275,23 @@ func cmdScan(args []string) int {
 				fmt.Printf("  %-15s %s\n", p.Code, p.Detail)
 				codes[i] = p.Code
 			}
-			fmt.Println("  recovery (run `crossplane-doctor fix " + target + "` for the commands):")
+			fmt.Println("  recovery (run `" + progName() + " fix " + target + "` for the commands):")
 			for _, s := range recoverySteps(probs, target, externalName(u, "", rec), rec, now) {
 				first, _, _ := strings.Cut(s.Title, ". ")
-				fmt.Printf("    %-12s %s\n", s.Kind, strings.TrimSuffix(first, "."))
+				fmt.Printf("    %-12s %s\n", s.Kind, strings.TrimRight(first, ".:"))
 			}
 			fmt.Println()
 			summary = append(summary, fmt.Sprintf("`%s`: %s", target, strings.Join(codes, ", ")))
 		}
 	}
 	fmt.Printf("%d managed resource type(s) checked, %d stuck resource(s) found\n", len(mrTypes), len(summary))
+	if listFailed > 0 {
+		fmt.Fprintf(os.Stderr, "error: %d resource type(s) could not be listed (see warnings above), so the result is incomplete\n", listFailed)
+	}
 	if len(summary) == 0 {
+		if listFailed > 0 {
+			return 2
+		}
 		return 0
 	}
 	if *webhook != "" {
@@ -288,6 +342,7 @@ func resolveType(mrTypes []mrType, arg string) (mrType, error) {
 
 func cmdFix(args []string) int {
 	fs := flag.NewFlagSet("fix", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
 	ns := fs.String("n", "", "namespace (namespaced managed resources only)")
 	apply := fs.Bool("apply", false, "perform the apply steps (default: dry run)")
 	rmFinalizers := fs.Bool("remove-finalizers", false, "with --apply, also perform the last-resort finalizer removal")
@@ -298,14 +353,14 @@ func cmdFix(args []string) int {
 		return badUsage("fix", errOr(err, "fix needs <kind>/<name>, for example subnets.ec2.aws.upbound.io/my-subnet"))
 	}
 	typeArg, name, _ := strings.Cut(pos[0], "/")
-	dc, host, err := kube(*kctx)
+	dc, cluster, err := kube(*kctx)
 	if err != nil {
 		return fail(err)
 	}
 	ctx := context.Background()
 	mrTypes, err := managedTypes(ctx, dc)
 	if err != nil {
-		return fail(err)
+		return fail(clusterErr(err, cluster))
 	}
 	t, err := resolveType(mrTypes, typeArg)
 	if err != nil {
@@ -326,7 +381,7 @@ func cmdFix(args []string) int {
 	target := t.target(u)
 	now := time.Now()
 	probs := classify(u, now, 0)
-	fmt.Printf("%s (cluster %s)\n", target, host)
+	fmt.Printf("%s (%s)\n", target, cluster)
 	if len(probs) == 0 {
 		fmt.Println("  nothing stuck found")
 		return 0

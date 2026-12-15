@@ -76,6 +76,13 @@ func (f lintFinding) String() string {
 	return fmt.Sprintf("%s: %s (%s): %s", f.File, f.Where, f.Kind, f.Msg)
 }
 
+// fileSkip marks entries of lintPath's skipped list that are files that could
+// not be parsed, not pipeline functions.
+const fileSkip = "file: "
+
+// linted counts the composed resources of known providers checked so far.
+var linted int
+
 // lintPath checks every YAML file under path ("-" reads stdin). skipped holds
 // the function name of every pipeline step it could not check.
 func lintPath(path string, ex exceptions) (findings []lintFinding, skipped []string, err error) {
@@ -86,6 +93,10 @@ func lintPath(path string, ex exceptions) (findings []lintFinding, skipped []str
 	}
 	if path == "-" {
 		return findings, skipped, check("<stdin>", os.Stdin)
+	}
+	info, serr := os.Stat(path)
+	if serr != nil {
+		return nil, nil, serr
 	}
 	err = filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
@@ -99,7 +110,15 @@ func lintPath(path string, ex exceptions) (findings []lintFinding, skipped []str
 			return err
 		}
 		defer f.Close()
-		return check(p, f)
+		if err := check(p, f); err != nil {
+			if !info.IsDir() {
+				return err
+			}
+			// Helm templates and other non-YAML files live next to
+			// compositions; report them but keep going.
+			skipped = append(skipped, fileSkip+err.Error())
+		}
+		return nil
 	})
 	return findings, skipped, err
 }
@@ -231,6 +250,11 @@ func pins(res map[string]interface{}, sets []interface{}) []string {
 // The identity dataset is the source of truth; --exceptions entries override
 // it for the kinds they list.
 func checkPin(apiVersion, kind string, pins []string, ex exceptions) string {
+	if _, ok := lookupRecord(apiVersion, kind); ok {
+		linted++
+	} else if in, _ := ex.lookup(apiVersion, kind); in {
+		linted++
+	}
 	if inScope, idk := ex.lookup(apiVersion, kind); inScope {
 		switch {
 		case idk == nil:
