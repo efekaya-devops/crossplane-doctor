@@ -297,3 +297,32 @@ func TestRenderNeedsDocker(t *testing.T) {
 		t.Errorf("want a Docker error, got %v", err)
 	}
 }
+
+func TestGitopsTool(t *testing.T) {
+	u := &unstructured.Unstructured{Object: map[string]interface{}{"metadata": map[string]interface{}{
+		"name": "x", "annotations": map[string]interface{}{"argocd.argoproj.io/tracking-id": "platform-base:ec2.aws.upbound.io/Subnet:default/x"},
+	}}}
+	if tool, app := gitopsTool(u); tool != "ArgoCD" || app != "platform-base" {
+		t.Errorf("argocd: %s %s", tool, app)
+	}
+	u = &unstructured.Unstructured{Object: map[string]interface{}{"metadata": map[string]interface{}{
+		"name": "x", "labels": map[string]interface{}{"kustomize.toolkit.fluxcd.io/name": "apps", "kustomize.toolkit.fluxcd.io/namespace": "flux-system"},
+	}}}
+	if tool, app := gitopsTool(u); tool != "Flux" || app != "flux-system/apps" {
+		t.Errorf("flux: %s %s", tool, app)
+	}
+	if tool, _ := gitopsTool(&unstructured.Unstructured{Object: map[string]interface{}{"metadata": map[string]interface{}{"name": "x"}}}); tool != "" {
+		t.Errorf("plain object must not look GitOps-managed")
+	}
+	var b strings.Builder
+	printOrigin(&b, style{}, origin{Tool: "ArgoCD", App: "a", Composition: "webapp", CompRes: "web-app", XR: "XWebApp/demo"}, nil)
+	var b2 strings.Builder
+	printOrigin(&b2, style{}, origin{Composition: "webapp", XR: "XWebApp/demo"}, &record{Pinnable: false})
+	if !strings.Contains(b2.String(), "cannot be pinned in Git") || strings.Contains(b2.String(), "lint --fix") {
+		t.Errorf("cloud-assigned kind advice:\n%s", b2.String())
+	}
+	s := b.String()
+	if !strings.Contains(s, "ArgoCD manages this object (a)") || !strings.Contains(s, "Composition webapp, resource web-app") || !strings.Contains(s, "lint --fix") {
+		t.Errorf("origin output:\n%s", s)
+	}
+}

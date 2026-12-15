@@ -573,6 +573,10 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 	if en == "" && has(probs, "create-failed", "create-pending") {
 		result = fixNoName
 	}
+	if has(probs, "create-failed", "create-pending") {
+		rec0, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
+		printOrigin(os.Stdout, sty, findOrigin(ctx, f.cluster, f.dc, u), rec0)
+	}
 	if allowed, ok := canI(ctx, f.dc, "patch", t.gvr, ns, name); ok && !allowed {
 		msg := fmt.Sprintf("your user is not allowed to patch %s. %s", target, needsPatchRights)
 		if f.apply {

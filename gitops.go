@@ -1,0 +1,123 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"strings"
+
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/dynamic"
+)
+
+// origin says who manages an object: a GitOps tool, and the Composition that built it.
+type origin struct {
+	Tool        string // "ArgoCD", "Flux", or ""
+	App         string // application / kustomization name
+	Composition string
+	CompRes     string // the resource's name inside the Composition
+	XR          string // composite resource that owns it
+	XRTool      string // GitOps tool that manages the composite resource
+	XRApp       string
+}
+
+// gitopsTool reads a GitOps tool's marks from an object.
+func gitopsTool(u *unstructured.Unstructured) (tool, app string) {
+	if id := u.GetAnnotations()["argocd.argoproj.io/tracking-id"]; id != "" {
+		app, _, _ = strings.Cut(id, ":")
+		return "ArgoCD", app
+	}
+	l := u.GetLabels()
+	if n := l["kustomize.toolkit.fluxcd.io/name"]; n != "" {
+		return "Flux", l["kustomize.toolkit.fluxcd.io/namespace"] + "/" + n
+	}
+	if n := l["helm.toolkit.fluxcd.io/name"]; n != "" {
+		return "Flux", l["helm.toolkit.fluxcd.io/namespace"] + "/" + n
+	}
+	return "", ""
+}
+
+// findOrigin looks at the object, and, when Crossplane built it, at the
+// composite resource that owns it and the Composition that XR uses. Lookups
+// that fail leave the field empty.
+func findOrigin(ctx context.Context, c clusterInfo, dc dynamic.Interface, u *unstructured.Unstructured) origin {
+	o := origin{CompRes: u.GetAnnotations()["crossplane.io/composition-resource-name"]}
+	o.Tool, o.App = gitopsTool(u)
+	for _, ref := range u.GetOwnerReferences() {
+		if ref.Controller == nil || !*ref.Controller {
+			continue
+		}
+		gv, err := schema.ParseGroupVersion(ref.APIVersion)
+		if err != nil || c.disc == nil {
+			break
+		}
+		list, err := c.disc.ServerResourcesForGroupVersion(ref.APIVersion)
+		if err != nil {
+			break
+		}
+		for _, r := range list.APIResources {
+			if r.Kind != ref.Kind || strings.Contains(r.Name, "/") {
+				continue
+			}
+			client := dc.Resource(gv.WithResource(r.Name))
+			var xr *unstructured.Unstructured
+			if r.Namespaced {
+				xr, err = client.Namespace(u.GetNamespace()).Get(ctx, ref.Name, metav1.GetOptions{})
+			} else {
+				xr, err = client.Get(ctx, ref.Name, metav1.GetOptions{})
+			}
+			if err != nil && !apierrors.IsNotFound(err) {
+				break
+			}
+			if err == nil {
+				o.XR = ref.Kind + "/" + ref.Name
+				o.XRTool, o.XRApp = gitopsTool(xr)
+				for _, path := range [][]string{{"spec", "compositionRef", "name"}, {"spec", "crossplane", "compositionRef", "name"}} {
+					if n, _, _ := unstructured.NestedString(xr.Object, path...); n != "" {
+						o.Composition = n
+					}
+				}
+			}
+			break
+		}
+		break
+	}
+	return o
+}
+
+func (o origin) any() bool { return o.Tool != "" || o.Composition != "" || o.XRTool != "" }
+
+// printOrigin explains how a live fix relates to Git.
+func printOrigin(w io.Writer, st style, o origin, rec *record) {
+	if !o.any() {
+		return
+	}
+	width := termWidth()
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, st.bold("Git"))
+	if o.Tool != "" {
+		fmt.Fprintln(w, wrap(fmt.Sprintf("%s manages this object (%s). If Git sets crossplane.io/external-name, a live change can be reverted by self-heal or show as out of sync. A value Git does not set stays.", o.Tool, o.App), "  "+st.yellow("!")+" ", "    ", width))
+	}
+	if o.Composition != "" {
+		by := "Composition " + o.Composition
+		if o.CompRes != "" {
+			by += ", resource " + o.CompRes
+		}
+		fmt.Fprintln(w, wrap("Built by "+by+" (through "+o.XR+")."+managedXR(o), "  - ", "    ", width))
+		if rec != nil && !rec.Pinnable {
+			fmt.Fprintln(w, wrap("This kind's ID is assigned by the cloud, so it cannot be pinned in Git: the live annotation is the only place for it.", "  - ", "    ", width))
+		} else {
+			fmt.Fprintln(w, wrap("To stop it happening again, fix it in Git too: in the repo that holds that Composition, run "+progName()+" lint --fix, and merge. Fix live first; the pin writes the same name the provider used, so the two agree.", "  - ", "    ", width))
+		}
+	}
+}
+
+func managedXR(o origin) string {
+	if o.XRTool == "" {
+		return ""
+	}
+	return fmt.Sprintf(" The composite resource is managed by %s (%s).", o.XRTool, o.XRApp)
+}

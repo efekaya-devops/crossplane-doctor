@@ -460,6 +460,8 @@ If a Composition sets external-name on the resource, it has to set the same valu
 | Git later pins the same value that is live | Nothing changes, the app stays `Synced`. |
 | Git later pins a different value | Git wins and overwrites the live value. The pin must be the real name. |
 
+`fix` tells you where you stand: it shows a **Git** block when the object is managed by ArgoCD (tracking annotation) or Flux (labels), or built by a Composition. The block names the application, the Composition and the resource inside it, and the follow-up: run `lint --fix` in the repo that holds it. For kinds whose ID the cloud assigns it says there is nothing to pin in Git.
+
 So: fix the live resource first, then merge the Git pin (workflow 5). A pin made from the same source as `metadata.name` is the name the provider used, so the two agree.
 
 For managed resources that you declare directly in Git, and whose annotation you want to set live only, tell ArgoCD to ignore it:
