@@ -307,9 +307,40 @@ If a Composition sets external-name on the resource, it has to set the same valu
 
 **Last resort: removing finalizers.** Only once you have confirmed in the cloud console that the resource is gone, or you deliberately want to keep it unmanaged. Kubernetes then drops the object straight away. If the cloud resource still exists it is orphaned: Crossplane forgets it and nobody deletes it.
 
+## Permissions
+
+Only some commands work for everyone. Most need rights that usually only a platform admin has, and the tool tells you when you lack them.
+
+| Command | What it needs |
+|---|---|
+| `lint` (files), `explain`, `hashid`, `version`, `help` | Nothing. They work offline. |
+| `scan` | List on the managed resources: cluster-wide, or in one namespace with `-n NAMESPACE`. API discovery, which every logged-in user may call, finds the resource types, so listing CRDs is not needed. |
+| `fix` (dry run) | Get on the resource. A dry run also tells you if `--apply` would be refused. |
+| `fix --apply` | Patch on the resource (annotations; finalizers only with `--remove-finalizers`). |
+| `lint --cluster` | Get and list on Compositions (`apiextensions.crossplane.io`), which are cluster-scoped. |
+
+What you see when rights are missing:
+
+- Resource types you cannot list are summarised in one warning, the scan says how many types it could check (`2 of 4 ... checked`) and exits 2. Nothing is reported as "all clear" when it could not look.
+- `fix --apply` stops with a message that you are not allowed to patch, and a dry run warns about it. Hand the steps, or the plan file from `scan --write-plan`, to someone who can.
+- Expired credentials say so (`az login`, then `kubelogin` on AKS) instead of "not allowed".
+- Crossplane v1 managed resources are cluster-scoped, so a namespace-only user sees little. Namespaced managed resources (the `.m.` API groups of Crossplane v2) can be read and fixed with `-n`.
+
+A minimal setup. Read access is what the `crossplane-view` ClusterRole already gives; to allow fixes, add a role like this for the provider groups you want to cover:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: crossplane-doctor-fix}
+rules:
+  - apiGroups: ["ec2.aws.upbound.io", "storage.azure.upbound.io"]   # your provider groups
+    resources: ["*"]
+    verbs: ["get", "list", "patch"]
+```
+
 ## Alerting with a CronJob
 
-[`deploy/cronjob.yaml`](deploy/cronjob.yaml) runs `scan` every 15 minutes in `crossplane-system`. Its ServiceAccount is bound to `crossplane-view`, plus a small ClusterRole that can list CRDs. `crossplane-view` is the read-only ClusterRole that Crossplane's RBAC manager maintains: it aggregates every role labelled `rbac.crossplane.io/aggregate-to-view: "true"`, and the RBAC manager creates one of those for each installed provider, covering that provider's managed resource types. So the job can read all managed resources without a per-provider list, and it cannot read Secrets. A Job that finds stuck resources exits 1 and shows as Failed, so anything that already watches Job status (kube-state-metrics' `kube_job_status_failed`, for example) picks it up. To also post to Slack, create the optional Secret:
+[`deploy/cronjob.yaml`](deploy/cronjob.yaml) runs `scan` every 15 minutes in `crossplane-system`. Its ServiceAccount is bound to `crossplane-view`, plus a small ClusterRole that can list CRDs (no longer needed since v0.3.1, which finds the resource types through API discovery; harmless to keep). `crossplane-view` is the read-only ClusterRole that Crossplane's RBAC manager maintains: it aggregates every role labelled `rbac.crossplane.io/aggregate-to-view: "true"`, and the RBAC manager creates one of those for each installed provider, covering that provider's managed resource types. So the job can read all managed resources without a per-provider list, and it cannot read Secrets. A Job that finds stuck resources exits 1 and shows as Failed, so anything that already watches Job status (kube-state-metrics' `kube_job_status_failed`, for example) picks it up. To also post to Slack, create the optional Secret:
 
 ```sh
 kubectl -n crossplane-system create secret generic crossplane-doctor-slack \

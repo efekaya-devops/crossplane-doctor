@@ -130,3 +130,14 @@ func TestPlanRoundTripAndFilter(t *testing.T) {
 		t.Error("namespace filter must exclude cluster-scoped kinds")
 	}
 }
+
+func TestClusterErrUnauthorizedIsNotForbidden(t *testing.T) {
+	msg := clusterErr(apierrors.NewUnauthorized("token expired"), clusterInfo{Context: "x", Host: "https://h"}).Error()
+	if !strings.Contains(msg, "not logged in") || strings.Contains(msg, "platform-admin") {
+		t.Errorf("unauthorized: %s", msg)
+	}
+	gr := schema.GroupResource{Resource: "subnets"}
+	if msg := clusterErr(apierrors.NewForbidden(gr, "", errors.New("no")), clusterInfo{Context: "x"}).Error(); !strings.Contains(msg, "platform-admin") {
+		t.Errorf("forbidden should mention platform-admin rights: %s", msg)
+	}
+}

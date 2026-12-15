@@ -64,3 +64,15 @@ func TestBadUsageShowsOnlyThatCommand(t *testing.T) {
 		t.Errorf("code %d, output:\n%s", code, out)
 	}
 }
+
+func TestHelpStatesWhatPermissionsAreNeeded(t *testing.T) {
+	for _, cmd := range []string{"scan", "fix"} {
+		h, _ := helpFor(cmd)
+		if h = strings.Join(strings.Fields(h), " "); !strings.Contains(h, "Needs:") || !strings.Contains(h, "platform admin") {
+			t.Errorf("%s help does not say what it needs", cmd)
+		}
+	}
+	if !strings.Contains(usageText(), "platform-admin") {
+		t.Error("overview does not mention permissions")
+	}
+}

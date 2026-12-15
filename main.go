@@ -20,6 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/tools/clientcmd"
 )
@@ -188,23 +189,38 @@ func kube(kctx string) (dynamic.Interface, clusterInfo, error) {
 	}
 	cfg.QPS, cfg.Burst = 50, 100 // providers install hundreds of CRDs
 	dc, err := dynamic.NewForConfig(cfg)
+	disc, derr := discovery.NewDiscoveryClientForConfig(cfg)
+	if err == nil {
+		err = derr
+	}
 	name := kctx
 	if raw, rerr := cc.RawConfig(); rerr == nil && name == "" {
 		name = raw.CurrentContext
 	}
-	return dc, clusterInfo{Context: name, Host: cfg.Host}, err
+	return dc, clusterInfo{Context: name, Host: cfg.Host, disc: disc}, err
 }
 
 // clusterInfo says which cluster a client points at.
-type clusterInfo struct{ Context, Host string }
+type clusterInfo struct {
+	Context, Host string
+	disc          discovery.DiscoveryInterface
+}
 
 func (c clusterInfo) String() string { return "context " + c.Context + ", " + c.Host }
+
+const needsRights = "Reading managed resources (scan, fix) and Compositions (lint --cluster) usually needs platform-admin rights; " +
+	"a namespace-only user can try -n NAMESPACE (see the Permissions section of the README)."
+
+const needsPatchRights = "Applying a fix needs permission to patch managed resources, which usually means a platform admin. " +
+	"Hand these steps, or the plan file, to someone who has it."
 
 // clusterErr explains a failed API call in terms the user can act on.
 func clusterErr(err error, cluster clusterInfo) error {
 	switch {
-	case apierrors.IsForbidden(err), apierrors.IsUnauthorized(err):
-		return fmt.Errorf("not allowed to read %s: %w\nscan and fix need to list CustomResourceDefinitions and the managed resources (the crossplane-view ClusterRole covers the resources)", cluster, err)
+	case apierrors.IsUnauthorized(err):
+		return fmt.Errorf("not logged in on %s: %w\nYour credentials are missing or expired. Log in again (for AKS: az login, then kubelogin), or pick another cluster with --context", cluster, err)
+	case apierrors.IsForbidden(err):
+		return fmt.Errorf("your user is not allowed to do this on %s: %w\n%s", cluster, err, needsRights)
 	case apierrors.IsNotFound(err) || apierrors.IsTimeout(err) || apierrors.IsServerTimeout(err):
 		return err
 	}
@@ -215,35 +231,26 @@ func clusterErr(err error, cluster clusterInfo) error {
 	return fmt.Errorf("cannot reach the cluster (%s): %w\nIs it running? Check `kubectl get nodes`, or pick another cluster with --context", cluster, err)
 }
 
-// managedTypes returns every CRD in the "managed" category, the same set
-// `kubectl get managed` lists.
-func managedTypes(ctx context.Context, dc dynamic.Interface) ([]mrType, error) {
-	crds, err := dc.Resource(schema.GroupVersionResource{Group: "apiextensions.k8s.io", Version: "v1", Resource: "customresourcedefinitions"}).
-		List(ctx, metav1.ListOptions{})
-	if err != nil {
+// managedTypes returns every resource type in the "managed" category, the
+// same set `kubectl get managed` lists. It uses API discovery, which every
+// authenticated user may call, so it works without permission to list CRDs.
+func managedTypes(ctx context.Context, c clusterInfo) ([]mrType, error) {
+	lists, err := c.disc.ServerPreferredResources()
+	if len(lists) == 0 && err != nil {
 		return nil, err
 	}
 	var out []mrType
-	for _, crd := range crds.Items {
-		cats, _, _ := unstructured.NestedStringSlice(crd.Object, "spec", "names", "categories")
-		if !slices.Contains(cats, "managed") {
+	for _, l := range lists {
+		gv, perr := schema.ParseGroupVersion(l.GroupVersion)
+		if perr != nil {
 			continue
 		}
-		t := mrType{}
-		t.gvr.Group, _, _ = unstructured.NestedString(crd.Object, "spec", "group")
-		t.gvr.Resource, _, _ = unstructured.NestedString(crd.Object, "spec", "names", "plural")
-		t.kind, _, _ = unstructured.NestedString(crd.Object, "spec", "names", "kind")
-		t.singular, _, _ = unstructured.NestedString(crd.Object, "spec", "names", "singular")
-		scope, _, _ := unstructured.NestedString(crd.Object, "spec", "scope")
-		t.namespaced = scope == "Namespaced"
-		versions, _, _ := unstructured.NestedSlice(crd.Object, "spec", "versions")
-		for _, v := range versions {
-			vm, _ := v.(map[string]interface{})
-			if vm["storage"] == true {
-				t.gvr.Version, _ = vm["name"].(string)
+		for _, r := range l.APIResources {
+			if strings.Contains(r.Name, "/") || !slices.Contains(r.Categories, "managed") {
+				continue
 			}
+			out = append(out, mrType{gvr: gv.WithResource(r.Name), kind: r.Kind, singular: r.SingularName, namespaced: r.Namespaced})
 		}
-		out = append(out, t)
 	}
 	return out, nil
 }
@@ -272,7 +279,7 @@ func cmdScan(args []string) int {
 	}
 	fmt.Fprintf(os.Stderr, "scanning %s\n", cluster)
 	ctx := context.Background()
-	mrTypes, err := managedTypes(ctx, dc)
+	mrTypes, err := managedTypes(ctx, cluster)
 	if err != nil {
 		return fail(clusterErr(err, cluster))
 	}
@@ -282,17 +289,33 @@ func cmdScan(args []string) int {
 
 	now := time.Now()
 	var summary []string
-	listFailed := 0
+	listFailed, listed, considered := 0, 0, 0
+	var forbidden []string
 	var planEntries []planEntry
 	planHints := map[int]string{}
 	for _, t := range mrTypes {
 		if !flt.typeMatches(t) {
 			continue
 		}
-		list, err := dc.Resource(t.gvr).Namespace("").List(ctx, metav1.ListOptions{})
+		listNS := ""
+		if flt.ns != "" {
+			if !t.namespaced {
+				continue // cluster-scoped types have no namespace
+			}
+			listNS = flt.ns
+		}
+		considered++
+		list, err := dc.Resource(t.gvr).Namespace(listNS).List(ctx, metav1.ListOptions{})
+		if err == nil {
+			listed++
+		}
 		if err != nil {
 			listFailed++
-			fmt.Fprintf(os.Stderr, "warning: list %s: %v\n", t.gvr, err)
+			if apierrors.IsForbidden(err) {
+				forbidden = append(forbidden, t.gvr.Resource+"."+t.gvr.Group)
+			} else {
+				fmt.Fprintf(os.Stderr, "warning: list %s: %v\n", t.gvr, err)
+			}
 			continue
 		}
 		for i := range list.Items {
@@ -334,9 +357,21 @@ func cmdScan(args []string) int {
 			summary = append(summary, fmt.Sprintf("`%s`: %s", target, strings.Join(codes, ", ")))
 		}
 	}
-	fmt.Printf("%d managed resource type(s) checked, %d stuck resource(s) found\n", len(mrTypes), len(summary))
+	fmt.Printf("%d of %d managed resource type(s) checked, %d stuck resource(s) found\n", listed, considered, len(summary))
+	if len(forbidden) > 0 {
+		eg := forbidden
+		if len(eg) > 3 {
+			eg = eg[:3]
+		}
+		hint := "Ask a platform admin to run it"
+		if flt.ns == "" {
+			hint = "Try -n NAMESPACE, or ask a platform admin to run it"
+		}
+		fmt.Fprintf(os.Stderr, "warning: you are not allowed to list %d of the %d resource type(s) (for example %s), so those were not checked. %s.\n",
+			len(forbidden), considered, strings.Join(eg, ", "), hint)
+	}
 	if listFailed > 0 {
-		fmt.Fprintf(os.Stderr, "error: %d resource type(s) could not be listed (see warnings above), so the result is incomplete\n", listFailed)
+		fmt.Fprintf(os.Stderr, "error: %d resource type(s) could not be listed, so the result is incomplete\n", listFailed)
 	}
 	if *planOut != "" && len(planEntries) > 0 {
 		if err := writePlan(*planOut, cluster, planEntries, planHints); err != nil {
@@ -430,6 +465,9 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 	}
 	client := f.dc.Resource(t.gvr).Namespace(ns)
 	u, err := client.Get(ctx, name, metav1.GetOptions{})
+	if apierrors.IsForbidden(err) {
+		return fixFailed, fmt.Errorf("your user is not allowed to read %s.%s/%s: %w\n%s", t.gvr.Resource, t.gvr.Group, name, err, needsRights)
+	}
 	if err != nil {
 		return fixFailed, err
 	}
@@ -463,6 +501,13 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 	result := fixDone
 	if en == "" && has(probs, "create-failed", "create-pending") {
 		result = fixNoName
+	}
+	if allowed, ok := canI(ctx, f.dc, "patch", t.gvr, ns, name); ok && !allowed {
+		msg := fmt.Sprintf("your user is not allowed to patch %s. %s", target, needsPatchRights)
+		if f.apply {
+			return fixFailed, errors.New(msg)
+		}
+		fmt.Println("\nwarning:", msg, "--apply would fail.")
 	}
 	if !f.apply {
 		return result, nil
@@ -527,7 +572,7 @@ func cmdFix(args []string) int {
 			plan.Cluster.Server, plan.Cluster.Context, cluster))
 	}
 	ctx := context.Background()
-	mrTypes, err := managedTypes(ctx, dc)
+	mrTypes, err := managedTypes(ctx, cluster)
 	if err != nil {
 		return fail(clusterErr(err, cluster))
 	}

@@ -34,6 +34,11 @@ Commands:
   version   print the version (also --version)
 
 Run '{p} help <command>' for what a command does, its flags and examples.
+
+Permissions: scan, fix and lint --cluster read the cluster, and fix --apply
+changes it. That usually needs platform-admin rights. lint on files, explain
+and hashid work offline for anyone.
+
 Exit codes: 0 nothing found, 1 findings, 2 error.
 `
 	if strings.HasPrefix(progName(), "kubectl ") {
@@ -57,6 +62,10 @@ Usage: {p} scan [--older-than 15m] [--slack-webhook URL] [--context NAME]
 Looks at every managed resource in the cluster (the set 'kubectl get managed'
 shows) and reports the ones that are stuck, with the recovery steps for each.
 Read-only: it changes nothing and never calls a cloud API.
+
+Needs: permission to list the managed resources, cluster-wide (the crossplane-view
+ClusterRole has it), or in one namespace with -n. That is usually a platform
+admin. Without it you get a warning per missing permission and exit code 2.
 
 Problems it reports:
   create-failed    an external create failed and none succeeded after it
@@ -109,6 +118,11 @@ Prints the recovery steps for one resource, with the exact kubectl commands.
 By default it is a dry run and changes nothing. It never calls a cloud API:
 steps marked [check] (find the resource in the cloud, confirm it is gone) are
 yours to do.
+
+Needs: get on the resource for a dry run; patch on it for --apply (annotations,
+and finalizers only with --remove-finalizers). Patching usually needs a platform
+admin. A dry run tells you if --apply would be refused, so you can hand the
+steps, or a plan file, to someone who is allowed.
 
 <kind> can be the kind, plural or singular, with or without the API group:
 clusternopresource, ClusterNopResource, clusternopresources.nop.crossplane.io.
@@ -168,6 +182,8 @@ Two ways to say what to check:
            CI, before a Composition reaches a cluster. Files that are not valid
            YAML (Helm templates, for example) are skipped with a note.
   cluster  --cluster checks the Compositions installed in the cluster, read-only.
+           Needs get and list on Compositions, which are cluster-scoped, so
+           usually a platform admin. Checking files needs no permissions.
 
 Flags:
   --cluster            check the installed Compositions instead of files
