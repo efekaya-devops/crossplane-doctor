@@ -449,6 +449,33 @@ If a Composition sets external-name on the resource, it has to set the same valu
 
 **Last resort: removing finalizers.** Only once you have confirmed in the cloud console that the resource is gone, or you deliberately want to keep it unmanaged. Kubernetes then drops the object straight away. If the cloud resource still exists it is orphaned: Crossplane forgets it and nobody deletes it.
 
+## Live fixes and GitOps
+
+`fix` changes the cluster, `lint --fix` changes Git. With ArgoCD, tested on ArgoCD 3.6 (annotation tracking, `selfHeal: true`) with a managed object:
+
+| What happens | Result |
+|---|---|
+| You set `crossplane.io/external-name` live, and Git does not set it | The annotation stays and the app stays `Synced`. |
+| You change it live, and Git sets a different value | Self-heal reverts it within about 30 seconds. |
+| Git later pins the same value that is live | Nothing changes, the app stays `Synced`. |
+| Git later pins a different value | Git wins and overwrites the live value. The pin must be the real name. |
+
+So: fix the live resource first, then merge the Git pin (workflow 5). A pin made from the same source as `metadata.name` is the name the provider used, so the two agree.
+
+For managed resources that you declare directly in Git, and whose annotation you want to set live only, tell ArgoCD to ignore it:
+
+```yaml
+spec:
+  ignoreDifferences:
+    - group: ec2.aws.upbound.io
+      kind: Subnet
+      jsonPointers: ["/metadata/annotations/crossplane.io~1external-name"]
+  syncPolicy:
+    syncOptions: ["RespectIgnoreDifferences=true"]
+```
+
+Resources that Crossplane creates from a Composition are not applied by ArgoCD, so a live fix there causes no sync difference. Check that your Crossplane setup does not copy ArgoCD's tracking label onto them (use annotation tracking). Flux was not tested.
+
 ## Permissions
 
 Only some commands work for everyone. Most need rights that usually only a platform admin has, and the tool tells you when you lack them.
