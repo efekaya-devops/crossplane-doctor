@@ -201,6 +201,10 @@ Flags:
                        --exclude archive (repeatable)
   --no-gitignore       also check files that .gitignore lists (by default, inside a
                        git work tree, they are left out)
+  -o FORMAT            text (default), github (annotations on the pull request) or sarif
+                       (for code scanning)
+  --baseline FILE      ignore the findings recorded in FILE, so only new ones fail the build
+  --write-baseline FILE  record the current findings in FILE and exit 0
   --fix                show a diff that pins the unpinned external-names. Only "external-name
                        is not pinned" on kinds that can be pinned is fixed, in files, never
                        in a cluster. Nothing is written
@@ -233,6 +237,10 @@ Examples:
   # fix the unpinned names: look at the diff, then apply it
   {p} lint --fix
   {p} lint --fix --write
+
+  # in CI: annotations on the pull request, and only new findings fail
+  {p} lint --write-baseline xdoc-baseline.json      # once, commit the file
+  {p} lint -o github --baseline xdoc-baseline.json
 
   # accept a finding on purpose: a comment inside the resource, with a reason
   #   # xdoc:ignore unpinned -- #344, the provider writes the full ID back

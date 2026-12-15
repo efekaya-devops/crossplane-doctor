@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -324,5 +325,47 @@ func TestGitopsTool(t *testing.T) {
 	s := b.String()
 	if !strings.Contains(s, "ArgoCD manages this object (a)") || !strings.Contains(s, "Composition webapp, resource web-app") || !strings.Contains(s, "lint --fix") {
 		t.Errorf("origin output:\n%s", s)
+	}
+}
+
+func ciFinding() lintFinding {
+	return lintFinding{File: "base/a.yaml", Line: 12, Comp: "webapp", Step: "s", Res: "web-app", Kind: "LinuxWebApp",
+		Prob: &pinProblem{What: "external-name is not pinned", Why: "because, really", Fix: "pin it", Rule: "unpinned"}}
+}
+
+func TestBaseline(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "baseline.json")
+	old := ciFinding()
+	if n, err := writeBaseline(file, []lintFinding{old}); err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+	// Same finding on another line is still known; a new resource is not.
+	moved := old
+	moved.Line = 99
+	other := old
+	other.Res = "other-app"
+	kept, known, err := applyBaseline(file, []lintFinding{moved, other})
+	if err != nil || known != 1 || len(kept) != 1 || kept[0].Res != "other-app" {
+		t.Errorf("kept=%v known=%d err=%v", kept, known, err)
+	}
+}
+
+func TestGitHubAndSARIF(t *testing.T) {
+	var b strings.Builder
+	printGitHub(&b, []lintFinding{ciFinding(), {File: "t.yaml", Maybe: true, Kind: "Account", Msg: "in a template", Comp: "c", Step: "s"}})
+	out := b.String()
+	if !strings.HasPrefix(out, "::error file=base/a.yaml,line=12,title=xdoc unpinned::") || !strings.Contains(out, "::warning file=t.yaml,title=xdoc template-maybe::") || strings.Count(out, "\n") != 2 {
+		t.Errorf("github:\n%s", out)
+	}
+	b.Reset()
+	if err := printSARIF(&b, []lintFinding{ciFinding()}); err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]interface{}
+	if err := json.Unmarshal([]byte(b.String()), &doc); err != nil {
+		t.Fatalf("sarif is not JSON: %v", err)
+	}
+	if doc["version"] != "2.1.0" || !strings.Contains(b.String(), `"startLine": 12`) || !strings.Contains(b.String(), `"ruleId": "unpinned"`) || !strings.Contains(b.String(), "partialFingerprints") {
+		t.Errorf("sarif:\n%s", b.String())
 	}
 }

@@ -102,6 +102,15 @@ crossplane-doctor lint --fix --write    # apply them, then commit and open a PR
 
 To accept a finding on purpose, put `# xdoc:ignore <rule> -- <reason>` inside the resource.
 
+In CI (GitHub Actions):
+
+```yaml
+- run: go install github.com/efekaya-devops/crossplane-doctor@latest
+- run: crossplane-doctor lint -o github --baseline xdoc-baseline.json
+```
+
+`-o github` shows each finding as an annotation on the pull request line. `--baseline` ignores the findings recorded by `crossplane-doctor lint --write-baseline xdoc-baseline.json` (commit that file once), so an existing repo can adopt the check and only new findings fail the build. For GitHub code scanning use `-o sarif > xdoc.sarif` and upload it with `github/codeql-action/upload-sarif`. Exit codes: 0 clean, 1 findings, 2 error or nothing checked.
+
 ### 2. Something is stuck: find it
 
 ```sh

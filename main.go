@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -108,6 +109,9 @@ func cmdLint(args []string) int {
 	noGitignore := fs.Bool("no-gitignore", false, "also check files that .gitignore lists")
 	verbose := fs.Bool("v", false, "with --render: list every rendered Composition")
 	allowEmpty := fs.Bool("allow-empty", false, "exit 0 even when nothing could be checked")
+	format := fs.String("o", "text", "output format: text, github (workflow annotations) or sarif (code scanning)")
+	baselineFileFlag := fs.String("baseline", "", "ignore the findings recorded in this file; only new ones count")
+	writeBase := fs.String("write-baseline", "", "record the current findings in this file, then exit 0")
 	doFix := fs.Bool("fix", false, "show a diff that pins the unpinned external-names (nothing is written)")
 	doWrite := fs.Bool("write", false, "with --fix: apply the changes to the files")
 	doRender := fs.Bool("render", false, "also render the Compositions lint cannot read, with crossplane render (needs the crossplane CLI and Docker)")
@@ -184,10 +188,53 @@ func cmdLint(args []string) int {
 	}
 	addLines(findings)
 	findings, suppressed, badIgnores := applyIgnores(findings)
+	if *format != "text" && *format != "github" && *format != "sarif" {
+		return badUsage("lint", "unknown output format "+strconv.Quote(*format)+" (want text, github or sarif)")
+	}
+	if *writeBase != "" {
+		n, werr := writeBaseline(*writeBase, findings)
+		if werr != nil {
+			return fail(werr)
+		}
+		fmt.Printf("recorded %d finding(s) in %s. Commit it, then run lint --baseline %s so only new findings fail.\n", n, *writeBase, *writeBase)
+		return 0
+	}
+	knownBase := 0
+	if *baselineFileFlag != "" {
+		var berr error
+		if findings, knownBase, berr = applyBaseline(*baselineFileFlag, findings); berr != nil {
+			return fail(berr)
+		}
+	}
+	if *format != "text" {
+		problems := 0
+		for _, f := range findings {
+			if !f.Maybe {
+				problems++
+			}
+		}
+		if *format == "github" {
+			printGitHub(os.Stdout, findings)
+		} else if serr := printSARIF(os.Stdout, findings); serr != nil {
+			return fail(serr)
+		}
+		fmt.Fprintf(os.Stderr, "%d problem(s)%s\n", problems, map[bool]string{true: fmt.Sprintf(", %d already in the baseline", knownBase), false: ""}[knownBase > 0])
+		if problems > 0 {
+			return 1
+		}
+		if linted == 0 && !*allowEmpty {
+			fmt.Fprintln(os.Stderr, "error: nothing was checked, so a pass would mean nothing. Pass --allow-empty if that is expected")
+			return 2
+		}
+		return 0
+	}
 	st := newStyle(os.Stdout)
 	problems := printLintReport(os.Stdout, st, findings, skipped, linted, *doRender)
 	printRenderSummary(os.Stdout, st, outcomes, *verbose)
 	var notes []string
+	if knownBase > 0 {
+		notes = append(notes, fmt.Sprintf("%d finding(s) already in the baseline %s are not counted", knownBase, *baselineFileFlag))
+	}
 	if suppressed > 0 {
 		notes = append(notes, fmt.Sprintf("%d finding(s) accepted on purpose with `# xdoc:ignore <rule> -- <reason>`", suppressed))
 	}
