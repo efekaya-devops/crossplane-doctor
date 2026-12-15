@@ -4866,6 +4866,12 @@
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
+    "overrides": [
+      "GetExternalNameFn",
+      "GetIDFn",
+      "OmittedFields",
+      "SetIdentifierArgumentFn"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "cosmosdb.azure.upbound.io",
@@ -4897,6 +4903,12 @@
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
+    "overrides": [
+      "GetExternalNameFn",
+      "GetIDFn",
+      "OmittedFields",
+      "SetIdentifierArgumentFn"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "cosmosdb.azure.upbound.io",
@@ -16168,6 +16180,12 @@
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
+    "overrides": [
+      "GetExternalNameFn",
+      "GetIDFn",
+      "OmittedFields",
+      "SetIdentifierArgumentFn"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "authorization.azure.upbound.io",
@@ -16198,6 +16216,12 @@
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
+    "overrides": [
+      "GetExternalNameFn",
+      "GetIDFn",
+      "OmittedFields",
+      "SetIdentifierArgumentFn"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "authorization.azure.upbound.io",

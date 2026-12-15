@@ -638,6 +638,9 @@
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
+    "overrides": [
+      "IsNotFoundDiagnosticFn"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "apigee.gcp.upbound.io",
@@ -12673,6 +12676,9 @@
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
+    "overrides": [
+      "IsNotFoundDiagnosticFn"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "storage.gcp.upbound.io",

@@ -3772,6 +3772,7 @@
     "wedgeReason": "",
     "overrides": [
       "GetExternalNameFn",
+      "IsNotFoundDiagnosticFn",
       "SetIdentifierArgumentFn"
     ],
     "cloudResourceType": "",
@@ -12972,6 +12973,12 @@
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
+    "overrides": [
+      "GetExternalNameFn",
+      "GetIDFn",
+      "OmittedFields",
+      "SetIdentifierArgumentFn"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "eks.aws.upbound.io",
@@ -17902,6 +17909,9 @@
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
+    "overrides": [
+      "IsNotFoundDiagnosticFn"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "lambdacore.aws.upbound.io",
@@ -17934,6 +17944,9 @@
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
+    "overrides": [
+      "IsNotFoundDiagnosticFn"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "lambdamicrovms.aws.upbound.io",
@@ -20749,6 +20762,7 @@
     "wedgeReason": "",
     "overrides": [
       "GetExternalNameFn",
+      "IsNotFoundDiagnosticFn",
       "SetIdentifierArgumentFn"
     ],
     "cloudResourceType": "",
@@ -25610,6 +25624,7 @@
     "wedgeReason": "",
     "overrides": [
       "GetExternalNameFn",
+      "IsNotFoundDiagnosticFn",
       "SetIdentifierArgumentFn"
     ],
     "cloudResourceType": "",
@@ -27075,11 +27090,15 @@
     "upstreamFunc": "(anonymous function)",
     "upstreamArgs": [],
     "identity": "custom",
+    "baseClass": "provider-generated",
     "externalNameIs": "",
     "idTemplate": "",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
+    "overrides": [
+      "GetIDFn"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "securityhub.aws.upbound.io",
@@ -29373,6 +29392,13 @@
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
+    "overrides": [
+      "DisableNameInitializer",
+      "GetExternalNameFn",
+      "GetIDFn",
+      "IdentifierFields",
+      "SetIdentifierArgumentFn"
+    ],
     "cloudResourceType": "",
     "cluster": {
       "group": "ssoadmin.aws.upbound.io",
