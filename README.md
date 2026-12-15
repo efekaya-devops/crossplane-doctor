@@ -40,7 +40,25 @@ ln -s "$(command -v crossplane-doctor)" /usr/local/bin/kubectl-crossplane_doctor
 kubectl crossplane-doctor scan
 ```
 
-For a shorter name, link it as `xdoc` the same way:
+### A shorter name
+
+`kubectl crossplane-doctor` is long to type. Krew installs one name only, so add a short one yourself.
+
+A shell alias, the shortest to type (put it in `~/.zshrc` or `~/.bashrc`):
+
+```sh
+alias kxd='kubectl crossplane-doctor'
+kxd scan
+```
+
+A second kubectl plugin name, `kubectl xdoc`, with a symlink next to the krew one (it follows krew upgrades, because it points at krew's own link):
+
+```sh
+ln -s "${KREW_ROOT:-$HOME/.krew}/bin/kubectl-crossplane_doctor" "${KREW_ROOT:-$HOME/.krew}/bin/kubectl-xdoc"
+kubectl xdoc scan
+```
+
+If you installed the binary yourself, link it as `xdoc` the same way:
 
 ```sh
 ln -s "$(command -v crossplane-doctor)" /usr/local/bin/xdoc
