@@ -1,0 +1,79 @@
+apiVersion: krew.googlecontainertools.github.com/v1alpha2
+kind: Plugin
+metadata:
+  name: crossplane-doctor
+spec:
+  version: {{ .TagName }}
+  homepage: https://github.com/efekaya-devops/crossplane-doctor
+  shortDescription: Find and unstick stuck Crossplane resources
+  description: |
+    Finds Crossplane managed resources that are stuck, for example ones that
+    cannot be deleted or that carry an external-create-failed annotation,
+    and explains how to unstick them. Also lints compositions.
+  platforms:
+  - selector:
+      matchLabels:
+        os: darwin
+        arch: amd64
+    {{addURIAndSha "https://github.com/efekaya-devops/crossplane-doctor/releases/download/{{ .TagName }}/crossplane-doctor_{{ .TagName }}_darwin_amd64.tar.gz" .TagName }}
+    files:
+    - from: crossplane-doctor
+      to: .
+    - from: LICENSE
+      to: .
+    bin: crossplane-doctor
+  - selector:
+      matchLabels:
+        os: darwin
+        arch: arm64
+    {{addURIAndSha "https://github.com/efekaya-devops/crossplane-doctor/releases/download/{{ .TagName }}/crossplane-doctor_{{ .TagName }}_darwin_arm64.tar.gz" .TagName }}
+    files:
+    - from: crossplane-doctor
+      to: .
+    - from: LICENSE
+      to: .
+    bin: crossplane-doctor
+  - selector:
+      matchLabels:
+        os: linux
+        arch: amd64
+    {{addURIAndSha "https://github.com/efekaya-devops/crossplane-doctor/releases/download/{{ .TagName }}/crossplane-doctor_{{ .TagName }}_linux_amd64.tar.gz" .TagName }}
+    files:
+    - from: crossplane-doctor
+      to: .
+    - from: LICENSE
+      to: .
+    bin: crossplane-doctor
+  - selector:
+      matchLabels:
+        os: linux
+        arch: arm64
+    {{addURIAndSha "https://github.com/efekaya-devops/crossplane-doctor/releases/download/{{ .TagName }}/crossplane-doctor_{{ .TagName }}_linux_arm64.tar.gz" .TagName }}
+    files:
+    - from: crossplane-doctor
+      to: .
+    - from: LICENSE
+      to: .
+    bin: crossplane-doctor
+  - selector:
+      matchLabels:
+        os: windows
+        arch: amd64
+    {{addURIAndSha "https://github.com/efekaya-devops/crossplane-doctor/releases/download/{{ .TagName }}/crossplane-doctor_{{ .TagName }}_windows_amd64.zip" .TagName }}
+    files:
+    - from: crossplane-doctor.exe
+      to: .
+    - from: LICENSE
+      to: .
+    bin: crossplane-doctor.exe
+  - selector:
+      matchLabels:
+        os: windows
+        arch: arm64
+    {{addURIAndSha "https://github.com/efekaya-devops/crossplane-doctor/releases/download/{{ .TagName }}/crossplane-doctor_{{ .TagName }}_windows_arm64.zip" .TagName }}
+    files:
+    - from: crossplane-doctor.exe
+      to: .
+    - from: LICENSE
+      to: .
+    bin: crossplane-doctor.exe
