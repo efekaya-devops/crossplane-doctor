@@ -217,6 +217,38 @@ A few seconds later the provider had deleted the resource and removed its own fi
 
 `fix` never calls a cloud API. The `[check]` steps are yours to do.
 
+### Fixing many resources at once: plan files
+
+`scan` can write the stuck resources to a plan file, which you edit and then hand to `fix`:
+
+```sh
+crossplane-doctor scan --write-plan plan.yaml     # all stuck resources, or narrow them down:
+crossplane-doctor scan --kind Account --problem create-failed --match 'web-*' --write-plan plan.yaml
+$EDITOR plan.yaml                                 # delete entries, fill in externalName where it is empty
+crossplane-doctor fix --file plan.yaml            # dry run: every step, nothing changes
+crossplane-doctor fix --file plan.yaml --apply
+```
+
+Filters for `scan`: `--kind` (`Subnet`, `subnets` or `subnets.ec2.aws.upbound.io`), `-n NAMESPACE`, `--problem create-failed,create-pending,...` and `--match 'glob*'`.
+
+```yaml
+cluster:
+  context: my-dev-cluster
+  server: https://example:6443
+resources:
+  - resource: accounts.storage.azure.upbound.io/acc1
+    problems: [create-failed, not-ready]
+    externalName: stacc1
+    removeFinalizers: false
+  # TODO: fill in externalName. Look it up: aws ec2 describe-subnets ...
+  - resource: subnets.ec2.aws.upbound.io/my-subnet
+    problems: [create-pending]
+    externalName: ""
+    removeFinalizers: false
+```
+
+Safety rules: the plan only applies to the cluster it was made for (`fix --file` refuses on any other); each entry is checked again right before it is fixed and skipped if it is no longer stuck; an entry that needs an `externalName` (the cloud assigns the ID) and has none is skipped, never guessed; finalizers are only removed for entries with `removeFinalizers: true` when you also pass `--remove-finalizers`. Exit code 1 means some entries still need an `externalName`; 2 means a failure.
+
 ### explain
 
 ```sh

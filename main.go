@@ -178,13 +178,13 @@ func (t mrType) target(u *unstructured.Unstructured) string {
 
 // kube returns a client for the kubeconfig context kctx (default: current),
 // and a short description of the cluster it points at, for messages.
-func kube(kctx string) (dynamic.Interface, string, error) {
+func kube(kctx string) (dynamic.Interface, clusterInfo, error) {
 	cc := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
 		clientcmd.NewDefaultClientConfigLoadingRules(),
 		&clientcmd.ConfigOverrides{CurrentContext: kctx})
 	cfg, err := cc.ClientConfig()
 	if err != nil {
-		return nil, "", err
+		return nil, clusterInfo{}, err
 	}
 	cfg.QPS, cfg.Burst = 50, 100 // providers install hundreds of CRDs
 	dc, err := dynamic.NewForConfig(cfg)
@@ -192,11 +192,16 @@ func kube(kctx string) (dynamic.Interface, string, error) {
 	if raw, rerr := cc.RawConfig(); rerr == nil && name == "" {
 		name = raw.CurrentContext
 	}
-	return dc, fmt.Sprintf("context %s, %s", name, cfg.Host), err
+	return dc, clusterInfo{Context: name, Host: cfg.Host}, err
 }
 
+// clusterInfo says which cluster a client points at.
+type clusterInfo struct{ Context, Host string }
+
+func (c clusterInfo) String() string { return "context " + c.Context + ", " + c.Host }
+
 // clusterErr explains a failed API call in terms the user can act on.
-func clusterErr(err error, cluster string) error {
+func clusterErr(err error, cluster clusterInfo) error {
 	switch {
 	case apierrors.IsForbidden(err), apierrors.IsUnauthorized(err):
 		return fmt.Errorf("not allowed to read %s: %w\nscan and fix need to list CustomResourceDefinitions and the managed resources (the crossplane-view ClusterRole covers the resources)", cluster, err)
@@ -249,8 +254,17 @@ func cmdScan(args []string) int {
 	olderThan := fs.Duration("older-than", 15*time.Minute, "only report problems older than this")
 	webhook := fs.String("slack-webhook", os.Getenv("SLACK_WEBHOOK_URL"), "post a summary to this Slack incoming webhook (default $SLACK_WEBHOOK_URL)")
 	kctx := fs.String("context", "", "kubeconfig context (default: current)")
+	kind := fs.String("kind", "", "only this kind (Subnet, subnets, subnets.ec2.aws.upbound.io)")
+	nsFilter := fs.String("n", "", "only resources in this namespace")
+	problems := fs.String("problem", "", "only resources with one of these problems, comma separated (create-failed,create-pending,...)")
+	glob := fs.String("match", "", "only resources whose name matches this glob (my-app-*)")
+	planOut := fs.String("write-plan", "", "also write the stuck resources to this plan file, to edit and use with 'fix --file'")
 	if pos, err := parse(fs, args); err != nil || len(pos) != 0 {
 		return badUsage("scan", errOr(err, "scan takes no arguments, only flags"))
+	}
+	flt := filter{kind: *kind, ns: *nsFilter, glob: *glob}
+	if *problems != "" {
+		flt.problems = strings.Split(*problems, ",")
 	}
 	dc, cluster, err := kube(*kctx)
 	if err != nil {
@@ -269,7 +283,12 @@ func cmdScan(args []string) int {
 	now := time.Now()
 	var summary []string
 	listFailed := 0
+	var planEntries []planEntry
+	planHints := map[int]string{}
 	for _, t := range mrTypes {
+		if !flt.typeMatches(t) {
+			continue
+		}
 		list, err := dc.Resource(t.gvr).Namespace("").List(ctx, metav1.ListOptions{})
 		if err != nil {
 			listFailed++
@@ -282,14 +301,30 @@ func cmdScan(args []string) int {
 			if len(probs) == 0 {
 				continue
 			}
+			codes := make([]string, len(probs))
+			for i, p := range probs {
+				codes[i] = p.Code
+			}
+			if !flt.resourceMatches(t, u.GetName(), u.GetNamespace(), codes) {
+				continue
+			}
 			target := t.target(u)
 			rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
 			fmt.Println(target)
-			codes := make([]string, len(probs))
-			for i, p := range probs {
+			for _, p := range probs {
 				fmt.Printf("  %-15s %s\n", p.Code, p.Detail)
-				codes[i] = p.Code
 			}
+			en := externalName(u, "", rec)
+			entry := planEntry{Resource: t.gvr.Resource + "." + t.gvr.Group + "/" + u.GetName(), Problems: codes, ExternalName: en}
+			if t.namespaced {
+				entry.Namespace = u.GetNamespace()
+			}
+			if en == "" {
+				if hs := lookupHints(rec); len(hs) > 0 {
+					planHints[len(planEntries)] = hs[0].Cmd
+				}
+			}
+			planEntries = append(planEntries, entry)
 			fmt.Println("  recovery (run `" + progName() + " fix " + target + "` for the commands):")
 			for _, s := range recoverySteps(probs, target, externalName(u, "", rec), rec, now) {
 				first, _, _ := strings.Cut(s.Title, ". ")
@@ -302,6 +337,12 @@ func cmdScan(args []string) int {
 	fmt.Printf("%d managed resource type(s) checked, %d stuck resource(s) found\n", len(mrTypes), len(summary))
 	if listFailed > 0 {
 		fmt.Fprintf(os.Stderr, "error: %d resource type(s) could not be listed (see warnings above), so the result is incomplete\n", listFailed)
+	}
+	if *planOut != "" && len(planEntries) > 0 {
+		if err := writePlan(*planOut, cluster, planEntries, planHints); err != nil {
+			return fail(err)
+		}
+		fmt.Printf("wrote a plan with %d resource(s) to %s. Edit it, then run: %s fix --file %s\n", len(planEntries), *planOut, progName(), *planOut)
 	}
 	if len(summary) == 0 {
 		if listFailed > 0 {
@@ -355,57 +396,57 @@ func resolveType(mrTypes []mrType, arg string) (mrType, error) {
 	return mrType{}, fmt.Errorf("%q is ambiguous, use one of: %s", arg, strings.Join(names, ", "))
 }
 
-func cmdFix(args []string) int {
-	fs := flag.NewFlagSet("fix", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	ns := fs.String("n", "", "namespace (namespaced managed resources only)")
-	apply := fs.Bool("apply", false, "perform the apply steps (default: dry run)")
-	rmFinalizers := fs.Bool("remove-finalizers", false, "with --apply, also perform the last-resort finalizer removal")
-	extName := fs.String("external-name", "", "the cloud resource's real name or ID (default: derived from the object)")
-	kctx := fs.String("context", "", "kubeconfig context (default: current)")
-	pos, err := parse(fs, args)
-	if err != nil || len(pos) != 1 || !strings.Contains(pos[0], "/") {
-		return badUsage("fix", errOr(err, "fix needs <kind>/<name>, for example subnets.ec2.aws.upbound.io/my-subnet"))
-	}
-	typeArg, name, _ := strings.Cut(pos[0], "/")
-	dc, cluster, err := kube(*kctx)
+// fixer holds what fixing one or many resources shares.
+type fixer struct {
+	dc           dynamic.Interface
+	mrTypes      []mrType
+	cluster      clusterInfo
+	apply        bool
+	now          time.Time
+	rmFinalizers bool // --remove-finalizers
+}
+
+type fixResult int
+
+const (
+	fixDone    fixResult = iota // steps printed (dry run) or performed
+	fixNothing                  // the resource is not stuck (any more)
+	fixNoName                   // needs an external-name that was not given
+	fixFailed
+)
+
+// fixOne prints the recovery steps for one resource and, with apply, performs
+// the Kubernetes-side ones. allowFinalizers permits the last-resort step.
+func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, allowFinalizers bool) (fixResult, error) {
+	t, err := resolveType(f.mrTypes, typeArg)
 	if err != nil {
-		return fail(err)
+		return fixFailed, err
 	}
-	ctx := context.Background()
-	mrTypes, err := managedTypes(ctx, dc)
-	if err != nil {
-		return fail(clusterErr(err, cluster))
-	}
-	t, err := resolveType(mrTypes, typeArg)
-	if err != nil {
-		return fail(err)
-	}
-	if t.namespaced && *ns == "" {
-		return fail(fmt.Errorf("%s is namespaced: pass -n", t.kind))
+	if t.namespaced && ns == "" {
+		return fixFailed, fmt.Errorf("%s is namespaced: pass -n", t.kind)
 	}
 	if !t.namespaced {
-		*ns = ""
+		ns = ""
 	}
-	client := dc.Resource(t.gvr).Namespace(*ns)
+	client := f.dc.Resource(t.gvr).Namespace(ns)
 	u, err := client.Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
-		return fail(err)
+		return fixFailed, err
 	}
 
 	target := t.target(u)
-	now := time.Now()
-	probs := classify(u, now, 0)
-	fmt.Printf("%s (%s)\n", target, cluster)
+	probs := classify(u, f.now, 0)
+	fmt.Printf("%s (%s)\n", target, f.cluster)
 	if len(probs) == 0 {
 		fmt.Println("  nothing stuck found")
-		return 0
+		return fixNothing, nil
 	}
 	for _, p := range probs {
 		fmt.Printf("  %-15s %s\n", p.Code, p.Detail)
 	}
 	rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
-	steps := recoverySteps(probs, target, externalName(u, *extName, rec), rec, now)
+	en := externalName(u, extName, rec)
+	steps := recoverySteps(probs, target, en, rec, f.now)
 	fmt.Println("\nSteps:")
 	for i, s := range steps {
 		fmt.Printf("%d. [%s] %s\n", i+1, s.Kind, s.Title)
@@ -419,9 +460,12 @@ func cmdFix(args []string) int {
 			fmt.Printf("  %s (%s)\n", ki.URL, ki.State)
 		}
 	}
-	if !*apply {
-		fmt.Println("\nDry run: nothing changed. --apply performs the [apply] steps; add --remove-finalizers for the [last-resort] one.")
-		return 0
+	result := fixDone
+	if en == "" && has(probs, "create-failed", "create-pending") {
+		result = fixNoName
+	}
+	if !f.apply {
+		return result, nil
 	}
 
 	fmt.Println()
@@ -431,7 +475,7 @@ func cmdFix(args []string) int {
 			continue
 		}
 		if s.Kind == "last-resort" {
-			if !*rmFinalizers {
+			if !allowFinalizers {
 				fmt.Println("skipped (needs --remove-finalizers):", s.Cmd)
 				continue
 			}
@@ -441,10 +485,92 @@ func cmdFix(args []string) int {
 			}
 		}
 		if _, err := client.Patch(ctx, name, types.MergePatchType, []byte(s.Patch), metav1.PatchOptions{}); err != nil {
-			return fail(err)
+			return fixFailed, err
 		}
 		fmt.Println("done:", s.Cmd)
 		unwedged = unwedged || s.Kind == "apply"
+	}
+	return result, nil
+}
+
+func cmdFix(args []string) int {
+	fs := flag.NewFlagSet("fix", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	ns := fs.String("n", "", "namespace (namespaced managed resources only)")
+	apply := fs.Bool("apply", false, "perform the apply steps (default: dry run)")
+	rmFinalizers := fs.Bool("remove-finalizers", false, "with --apply, also perform the last-resort finalizer removal")
+	extName := fs.String("external-name", "", "the cloud resource's real name or ID (default: derived from the object)")
+	kctx := fs.String("context", "", "kubeconfig context (default: current)")
+	file := fs.String("file", "", "fix every resource in this plan file (made by 'scan --write-plan')")
+	pos, err := parse(fs, args)
+	switch {
+	case err != nil:
+		return badUsage("fix", err.Error())
+	case *file != "" && (len(pos) != 0 || *ns != "" || *extName != ""):
+		return badUsage("fix", "with --file, name the resources in the file, not on the command line")
+	case *file == "" && (len(pos) != 1 || !strings.Contains(pos[0], "/")):
+		return badUsage("fix", "fix needs <kind>/<name>, for example subnets.ec2.aws.upbound.io/my-subnet, or --file PLAN")
+	}
+	var plan planFile
+	if *file != "" {
+		if plan, err = readPlan(*file); err != nil {
+			return fail(err)
+		}
+	}
+	dc, cluster, err := kube(*kctx)
+	if err != nil {
+		return fail(err)
+	}
+	if *file != "" && plan.Cluster.Server != cluster.Host {
+		return fail(fmt.Errorf("the plan was made for %s (context %s) but this is %s; "+
+			"nothing was changed. Pick that cluster with --context, or make a new plan with scan --write-plan",
+			plan.Cluster.Server, plan.Cluster.Context, cluster))
+	}
+	ctx := context.Background()
+	mrTypes, err := managedTypes(ctx, dc)
+	if err != nil {
+		return fail(clusterErr(err, cluster))
+	}
+	f := &fixer{dc: dc, mrTypes: mrTypes, cluster: cluster, apply: *apply, now: time.Now(), rmFinalizers: *rmFinalizers}
+
+	if *file == "" {
+		typeArg, name, _ := strings.Cut(pos[0], "/")
+		res, err := f.fixOne(ctx, typeArg, name, *ns, *extName, *rmFinalizers)
+		if err != nil {
+			return fail(err)
+		}
+		if !*apply && res != fixNothing {
+			fmt.Println("\nDry run: nothing changed. --apply performs the [apply] steps; add --remove-finalizers for the [last-resort] one.")
+		}
+		return 0
+	}
+
+	counts := map[fixResult]int{}
+	for i, e := range plan.Resources {
+		if i > 0 {
+			fmt.Println(strings.Repeat("-", 60))
+		}
+		typeArg, name, _ := strings.Cut(e.Resource, "/")
+		res, err := f.fixOne(ctx, typeArg, name, e.Namespace, e.ExternalName, e.RemoveFinalizers && *rmFinalizers)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: %s: %v\n", e.Resource, err)
+		}
+		counts[res]++
+	}
+	verb := "planned"
+	if *apply {
+		verb = "fixed"
+	}
+	fmt.Printf("\n%d resource(s) in the plan: %d %s, %d not stuck any more, %d need an externalName, %d failed\n",
+		len(plan.Resources), counts[fixDone], verb, counts[fixNothing], counts[fixNoName], counts[fixFailed])
+	if !*apply {
+		fmt.Println("Dry run: nothing changed. --apply performs the [apply] steps; add --remove-finalizers for the [last-resort] ones marked removeFinalizers: true.")
+	}
+	switch {
+	case counts[fixFailed] > 0:
+		return 2
+	case counts[fixNoName] > 0:
+		return 1
 	}
 	return 0
 }

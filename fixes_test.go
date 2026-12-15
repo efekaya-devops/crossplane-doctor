@@ -57,10 +57,10 @@ func TestExternalNameUsesDatasetField(t *testing.T) {
 
 func TestClusterErr(t *testing.T) {
 	gr := schema.GroupResource{Group: "apiextensions.k8s.io", Resource: "customresourcedefinitions"}
-	if msg := clusterErr(apierrors.NewForbidden(gr, "", errors.New("no")), "context x").Error(); !strings.Contains(msg, "not allowed") {
+	if msg := clusterErr(apierrors.NewForbidden(gr, "", errors.New("no")), clusterInfo{Context: "x"}).Error(); !strings.Contains(msg, "not allowed") {
 		t.Errorf("forbidden: %s", msg)
 	}
-	if msg := clusterErr(errors.New("dial tcp: no such host"), "context x, https://h").Error(); !strings.Contains(msg, "cannot reach the cluster (context x, https://h)") || !strings.Contains(msg, "--context") {
+	if msg := clusterErr(errors.New("dial tcp: no such host"), clusterInfo{Context: "x", Host: "https://h"}).Error(); !strings.Contains(msg, "cannot reach the cluster (context x, https://h)") || !strings.Contains(msg, "--context") {
 		t.Errorf("unreachable: %s", msg)
 	}
 }
@@ -93,5 +93,40 @@ func TestHashidRequiresAllFlags(t *testing.T) {
 	n, _ := r.Read(b)
 	if code != 2 || !strings.Contains(string(b[:n]), "--rule is required") {
 		t.Errorf("code %d: %s", code, b[:n])
+	}
+}
+
+func TestPlanRoundTripAndFilter(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "plan.yaml")
+	entries := []planEntry{
+		{Resource: "accounts.storage.azure.upbound.io/acc1", Problems: []string{"create-failed"}, ExternalName: "stacc1"},
+		{Resource: "fargateprofiles.eks.aws.m.upbound.io/fp1", Namespace: "demo", ExternalName: ""},
+	}
+	if err := writePlan(file, clusterInfo{Context: "c", Host: "https://h"}, entries, map[int]string{1: "aws eks describe-fargate-profile"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(file)
+	if !strings.Contains(string(raw), "# TODO: fill in externalName. Look it up: aws eks") {
+		t.Errorf("no TODO hint:\n%s", raw)
+	}
+	p, err := readPlan(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Cluster.Server != "https://h" || len(p.Resources) != 2 || p.Resources[1].Namespace != "demo" || p.Resources[0].ExternalName != "stacc1" {
+		t.Errorf("round trip lost data: %+v", p)
+	}
+
+	tt := mrType{kind: "Account", singular: "account"}
+	tt.gvr.Resource, tt.gvr.Group = "accounts", "storage.azure.upbound.io"
+	f := filter{kind: "accounts", glob: "acc*", problems: []string{"create-failed"}}
+	if !f.typeMatches(tt) || !f.resourceMatches(tt, "acc1", "", []string{"create-failed", "not-ready"}) {
+		t.Error("filter should match")
+	}
+	if f.resourceMatches(tt, "other", "", []string{"create-failed"}) || f.resourceMatches(tt, "acc1", "", []string{"deleting"}) {
+		t.Error("filter should reject")
+	}
+	if (filter{ns: "demo"}).resourceMatches(tt, "acc1", "", nil) {
+		t.Error("namespace filter must exclude cluster-scoped kinds")
 	}
 }

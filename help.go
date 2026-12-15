@@ -51,6 +51,8 @@ var helpTexts = map[string]string{
 	"scan": `scan: list stuck managed resources
 
 Usage: {p} scan [--older-than 15m] [--slack-webhook URL] [--context NAME]
+                [--kind K] [-n NAMESPACE] [--problem P,...] [--match GLOB]
+                [--write-plan FILE]
 
 Looks at every managed resource in the cluster (the set 'kubectl get managed'
 shows) and reports the ones that are stuck, with the recovery steps for each.
@@ -69,10 +71,25 @@ Flags:
   --older-than D       only report problems older than D (default 15m)
   --slack-webhook URL  also post a summary to Slack (default $SLACK_WEBHOOK_URL)
   --context NAME       kubeconfig context to use (default: the current one)
+  --kind K             only this kind: Subnet, subnets, or subnets.ec2.aws.upbound.io
+  -n NAMESPACE         only resources in this namespace
+  --problem P,...      only resources with one of these problems (create-failed, ...)
+  --match GLOB         only resources whose name matches, for example 'my-app-*'
+  --write-plan FILE    also write the stuck resources to a plan file you can
+                       edit, then fix with '{p} fix --file FILE'
+
+It prints which cluster it is looking at first.
 
 Examples:
   # scan the current cluster
   {p} scan
+
+  # only the failed creates of one kind whose names start with web-
+  {p} scan --kind Account --problem create-failed --match 'web-*'
+
+  # make a plan of what to fix, review it, then fix it
+  {p} scan --write-plan plan.yaml
+  {p} fix --file plan.yaml
 
   # only things stuck for more than an hour, on another cluster
   {p} scan --older-than 1h --context my-dev-cluster
@@ -86,6 +103,7 @@ Exit codes: 0 nothing stuck, 1 stuck resources found, 2 error.
 
 Usage: {p} fix <kind>/<name> [-n NAMESPACE] [--apply] [--remove-finalizers]
                       [--external-name NAME] [--context NAME]
+       {p} fix --file PLAN [--apply] [--remove-finalizers] [--context NAME]
 
 Prints the recovery steps for one resource, with the exact kubectl commands.
 By default it is a dry run and changes nothing. It never calls a cloud API:
@@ -103,6 +121,15 @@ Flags:
                        assigns the ID (see '{p} explain <kind>'); otherwise it is
                        derived from the object
   --context NAME       kubeconfig context to use (default: the current one)
+  --file PLAN          fix every resource in a plan file made by 'scan --write-plan'
+
+Many resources at once: make a plan with '{p} scan --write-plan plan.yaml'
+(add --kind, -n, --problem or --match to pick a group), edit the file, then
+run 'fix --file plan.yaml'. Delete the entries you do not want to touch and
+fill in externalName where it is empty. The plan only applies to the cluster it
+was made for, each entry is checked again right before it is fixed, entries
+that still need an externalName are skipped, and finalizers are only removed
+for entries marked removeFinalizers: true when you also pass --remove-finalizers.
 
 Examples:
   # dry run: see what it would do
@@ -114,10 +141,14 @@ Examples:
   # a namespaced resource
   {p} fix nopresources.nop.crossplane.io/orders-db -n demo
 
+  # a whole plan, dry run first
+  {p} fix --file plan.yaml
+  {p} fix --file plan.yaml --apply
+
   # last resort, only after you have confirmed the cloud resource is gone
   {p} fix subnets.ec2.aws.upbound.io/my-subnet --apply --remove-finalizers
 
-Exit codes: 0 done or nothing to do, 2 error.
+Exit codes: 0 done or nothing to do, 1 (with --file) some entries still need an externalName, 2 error.
 `,
 	"lint": `lint: check Compositions for external-name problems
 
