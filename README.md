@@ -80,10 +80,11 @@ Exit codes for all commands: 0 nothing found, 1 findings (and an ambiguous `expl
 ### lint
 
 ```sh
-crossplane-doctor lint <dir|file|->
+crossplane-doctor lint [<dir|file|->]
+crossplane-doctor lint --cluster [--context NAME]
 ```
 
-Reads every `.yaml`/`.yml` file under the path (or stdin with `-`) and checks:
+Two ways to say what to check. With files, it reads every `.yaml`/`.yml` file under the path (or stdin with `-`); with no path it checks the current directory. That is offline, for Git and CI, before a Composition reaches a cluster. Files that are not valid YAML, such as Helm templates, are skipped with a note. With `--cluster` it reads the Compositions installed in the cluster instead (read-only) and prints which cluster it is looking at. It checks:
 
 - Compositions in pipeline mode, for each step that uses function-patch-and-transform (input kind `Resources`), including patch sets;
 - Compositions in the older Resources mode;

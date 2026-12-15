@@ -96,15 +96,30 @@ func cmdLint(args []string) int {
 	fs := flag.NewFlagSet("lint", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	exPath := fs.String("exceptions", "", "override the identity dataset for the kinds it lists (optional)")
+	fromCluster := fs.Bool("cluster", false, "check the Compositions installed in the cluster instead of files")
+	kctx := fs.String("context", "", "with --cluster: kubeconfig context (default: current)")
 	pos, err := parse(fs, args)
-	if err != nil || len(pos) != 1 {
-		return badUsage("lint", errOr(err, "lint needs one argument: a directory, a file, or - for stdin"))
+	if err != nil || len(pos) > 1 || (*fromCluster && len(pos) != 0) {
+		return badUsage("lint", errOr(err, "lint takes one path (a directory, a file, or - for stdin), or --cluster, not both"))
 	}
 	ex, err := loadExceptions(*exPath)
 	if err != nil {
 		return fail(err)
 	}
-	findings, skipped, err := lintPath(pos[0], ex)
+	var findings []lintFinding
+	var skipped []string
+	switch {
+	case *fromCluster:
+		findings, skipped, err = lintCluster(*kctx, ex)
+	default:
+		path := "."
+		if len(pos) == 1 {
+			path = pos[0]
+		} else {
+			fmt.Fprintln(os.Stderr, "linting the current directory (pass a path to lint another one, or --cluster for the installed Compositions)")
+		}
+		findings, skipped, err = lintPath(path, ex)
+	}
 	var unreadable []string
 	for i := 0; i < len(skipped); {
 		if strings.HasPrefix(skipped[i], fileSkip) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -10,7 +11,10 @@ import (
 	"strconv"
 	"strings"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	k8syaml "k8s.io/apimachinery/pkg/util/yaml"
 	"sigs.k8s.io/yaml"
 )
@@ -318,4 +322,29 @@ func pinText(p string) string {
 		return "a plain field copy"
 	}
 	return strconv.Quote(p)
+}
+
+// lintCluster checks the Compositions installed in the cluster.
+func lintCluster(kctx string, ex exceptions) (findings []lintFinding, skipped []string, err error) {
+	dc, cluster, err := kube(kctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	fmt.Fprintf(os.Stderr, "checking the Compositions installed on %s\n", cluster)
+	list, err := dc.Resource(schema.GroupVersionResource{Group: "apiextensions.crossplane.io", Version: "v1", Resource: "compositions"}).
+		List(context.Background(), metav1.ListOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, nil, fmt.Errorf("no Compositions API on %s; is Crossplane installed on this cluster?", cluster)
+		}
+		return nil, nil, clusterErr(err, cluster)
+	}
+	for _, comp := range list.Items {
+		f, n := lintComposition("cluster", comp, ex)
+		findings, skipped = append(findings, f...), append(skipped, n...)
+	}
+	if len(list.Items) == 0 {
+		fmt.Fprintln(os.Stderr, "note: no Compositions are installed on this cluster")
+	}
+	return findings, skipped, nil
 }

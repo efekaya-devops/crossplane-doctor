@@ -28,7 +28,7 @@ Usage: {p} <command> [flags]
 Commands:
   scan      list stuck managed resources in the current cluster (read-only)
   fix       print, or with --apply perform, the steps to unstick one resource
-  lint      check Compositions for external-name problems (offline)
+  lint      check Compositions (files, or --cluster) for external-name problems
   explain   show how a kind's external-name works (offline)
   hashid    compute a cloud ID that Terraform derives by hashing (offline)
   version   print the version (also --version)
@@ -121,26 +121,39 @@ Exit codes: 0 done or nothing to do, 2 error.
 `,
 	"lint": `lint: check Compositions for external-name problems
 
-Usage: {p} lint [--exceptions FILE] <dir|file|->
+Usage: {p} lint [--exceptions FILE] [<dir|file|->]
+       {p} lint --cluster [--context NAME]
 
-Reads Composition YAML (or the managed resources from 'crossplane render') and
-checks every composed resource of a provider the identity dataset covers. It
-works offline and never talks to a cluster. It reports:
+Checks every composed resource of a provider the identity dataset covers. It
+reports:
   - a missing external-name pin, where pinning helps
   - a pin on a kind whose ID the cloud assigns (it can never be the real ID)
   - a full ID where the kind takes a bare name, or a bare name where it needs
     a full Azure resource ID
 
+Two ways to say what to check:
+  files    a directory (searched recursively), a file, or - for stdin. With no
+           argument it checks the current directory. Offline: use it in Git or
+           CI, before a Composition reaches a cluster. Files that are not valid
+           YAML (Helm templates, for example) are skipped with a note.
+  cluster  --cluster checks the Compositions installed in the cluster, read-only.
+
 Flags:
-  --exceptions FILE   override the identity dataset for the kinds in FILE, for
-                      providers the dataset does not cover
+  --cluster            check the installed Compositions instead of files
+  --context NAME       with --cluster: kubeconfig context (default: the current one)
+  --exceptions FILE    override the identity dataset for the kinds in FILE, for
+                       providers the dataset does not cover
 
 Examples:
-  # every Composition under a directory
-  {p} lint compositions/
+  # the Compositions in the current directory
+  {p} lint
 
-  # one file
+  # a directory, or one file
+  {p} lint compositions/
   {p} lint compositions/webapp.yaml
+
+  # what is installed on a cluster right now
+  {p} lint --cluster --context my-dev-cluster
 
   # rendered output from crossplane render, read from stdin
   crossplane render xr.yaml composition.yaml functions.yaml | {p} lint -
