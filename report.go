@@ -260,7 +260,7 @@ func printRenderSummary(w io.Writer, st style, outcomes []renderOutcome, verbose
 		line += fmt.Sprintf(", %d without an example", noExample)
 	}
 	if !verbose && (ok > 0 || failed+noExample > 0) {
-		line += " (-v lists them all)"
+		line += " (--list shows them all)"
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, st.bold("crossplane render")+": "+line)

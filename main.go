@@ -109,7 +109,8 @@ func cmdLint(args []string) int {
 	var excludes multiFlag
 	fs.Var(&excludes, "exclude", "leave out files or directories matching this glob (repeatable)")
 	noGitignore := fs.Bool("no-gitignore", false, "also check files that .gitignore lists")
-	verbose := fs.Bool("v", false, "with --render: list every rendered Composition")
+	listAll := fs.Bool("list", false, "with --render: list every rendered Composition, not only the failures")
+	listOld := fs.Bool("v", false, "same as --list (older name)")
 	allowEmpty := fs.Bool("allow-empty", false, "exit 0 even when nothing could be checked")
 	format := fs.String("o", "text", "output format: text, github (workflow annotations) or sarif (code scanning)")
 	baselineFileFlag := fs.String("baseline", "", "ignore the findings recorded in this file; only new ones count")
@@ -249,7 +250,7 @@ func cmdLint(args []string) int {
 	}
 	st := newStyle(os.Stdout)
 	problems := printLintReport(os.Stdout, st, findings, skipped, linted, *doRender)
-	printRenderSummary(os.Stdout, st, outcomes, *verbose)
+	printRenderSummary(os.Stdout, st, outcomes, *listAll || *listOld)
 	if len(unreadable) > 0 {
 		fmt.Fprintln(os.Stdout)
 		fmt.Fprintln(os.Stdout, wrap(fmt.Sprintf("%d file(s) skipped because they are not valid YAML (listed under Notes), so nothing in them was checked.", len(unreadable)), st.red("✗")+" ", "  ", termWidth()))

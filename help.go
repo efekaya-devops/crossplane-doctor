@@ -174,7 +174,7 @@ Exit codes: 0 done or nothing to do, 1 (with --file) some entries still need an 
 	"lint": `lint: check Compositions for external-name problems
 
 Usage: {p} lint [--exceptions FILE] [<dir|file|->]
-       {p} lint --render [-v] [--env FILE] [<dir>]
+       {p} lint --render [--list] [--env FILE] [<dir>]
        {p} lint --diff [<dir|file|->]
        {p} lint --fix --apply [<dir|file|->]
        {p} lint --cluster [--context NAME]
@@ -217,7 +217,7 @@ Flags:
                        is not pinned" on kinds that can be pinned is fixed, in files, never
                        in a cluster. Nothing is written
   --fix --apply        write those changes to the files (--fix alone shows the diff)
-  -v                   with --render: list every rendered Composition
+  --list               with --render: list every rendered Composition, not only the failures
   --allow-empty        exit 0 even when nothing could be checked
   --render             also render the Compositions lint cannot read (function-go-templating
                        and similar) with crossplane render, and lint the result. Needs the
