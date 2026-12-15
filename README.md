@@ -16,7 +16,14 @@ The structural fix for the second case is to set `crossplane.io/external-name` i
 
 ## Install
 
-Download a binary from the [releases](https://github.com/efekaya-devops/crossplane-doctor/releases).
+With [krew](https://krew.sigs.k8s.io/), the kubectl plugin manager:
+
+```sh
+kubectl krew install crossplane-doctor
+kubectl crossplane-doctor scan
+```
+
+Or download a binary from the [releases](https://github.com/efekaya-devops/crossplane-doctor/releases).
 
 Or with Go 1.22 or later:
 
@@ -26,7 +33,7 @@ go install github.com/efekaya-devops/crossplane-doctor@latest
 
 Or build from source: `go build -o crossplane-doctor .`
 
-To use it as a kubectl plugin, put a link with the plugin name on your `PATH`:
+Without krew, put a link with the plugin name on your `PATH` to use it as a kubectl plugin:
 
 ```sh
 ln -s "$(command -v crossplane-doctor)" /usr/local/bin/kubectl-crossplane_doctor
