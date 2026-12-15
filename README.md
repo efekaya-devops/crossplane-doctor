@@ -114,9 +114,19 @@ In CI (GitHub Actions):
 ### 2. Something is stuck: find it
 
 ```sh
-crossplane-doctor scan                  # what is stuck, and why
+crossplane-doctor scan                  # what is stuck, one line each, and the command to run next
 crossplane-doctor explain <Kind>        # can it be pinned? how is its name made?
 ```
+
+```text
+subnets.ec2.aws.upbound.io/sub-failed  create-failed · not-ready · not-synced
+  → needs the cloud ID: find it, then run  crossplane-doctor fix subnets.ec2.aws.upbound.io/sub-failed --external-name '<the ID>' --apply
+
+accounts.storage.azure.upbound.io/acc2  create-failed · not-ready · not-synced
+  → crossplane-doctor fix accounts.storage.azure.upbound.io/acc2 --apply   (leave out --apply to preview)
+```
+
+Add `-v` (or `--verbose`) to `scan` or `fix` for the long output: every cause and every step.
 
 ### 3. Unstick one resource
 
@@ -125,7 +135,7 @@ crossplane-doctor fix <kind>/<name>                                  # dry run: 
 crossplane-doctor fix <kind>/<name> --external-name <ID> --apply     # do them
 ```
 
-If the cloud assigns the ID (`explain` says provider-generated), look it up in the cloud first. The dry run prints the command. Finalizers are only removed with `--remove-finalizers`, and only when the cloud resource is gone.
+If the cloud assigns the ID (`explain` says provider-generated), look it up in the cloud first. The dry run lists what you do and what xdoc does, and ends with the command to run next. Finalizers are only removed with `--remove-finalizers`, and only when the cloud resource is gone.
 
 ### 4. Unstick many at once
 
@@ -301,10 +311,10 @@ Read-only. Lists every CRD in the `managed` category (the same set `kubectl get 
 
 `create-failed` has no age check, because every failed retry writes a new timestamp. A Ready resource that still carries an old `external-create-failed` annotation is not reported; providers never remove it.
 
-Output captured on a k3d cluster with Crossplane 2.5 and provider-nop, where one resource was locked with a pending annotation and then deleted, and another carries `external-create-failed`:
+The default output is one line per resource. `-v` gives the long form below. Output captured on a k3d cluster with Crossplane 2.5 and provider-nop, where one resource was locked with a pending annotation and then deleted, and another carries `external-create-failed`:
 
 ```text
-$ crossplane-doctor scan --older-than 1m
+$ crossplane-doctor scan --older-than 1m -v
 clusternopresources.nop.crossplane.io/app-storage
   create-pending  a create started at 2026-12-14T18:38:21Z never recorded a result. Crossplane will not reconcile or delete this resource until the pending annotation is removed.
   not-ready       Ready=False for 1m: Creating
@@ -338,7 +348,7 @@ crossplane-doctor fix <kind>/<name> [-n NAMESPACE] [--apply] [--remove-finalizer
 `<kind>` can be the kind, plural or singular, with or without the API group (`clusternopresource`, `ClusterNopResource`, `clusternopresources.nop.crossplane.io`). Without `--apply` it changes nothing and prints the steps with the exact kubectl commands:
 
 ```text
-$ crossplane-doctor fix clusternopresource/app-storage
+$ crossplane-doctor fix clusternopresource/app-storage -v
 clusternopresources.nop.crossplane.io/app-storage (cluster https://0.0.0.0:49965)
   create-pending  a create started at 2026-12-14T18:38:21Z never recorded a result. Crossplane will not reconcile or delete this resource until the pending annotation is removed.
   ...

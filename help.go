@@ -86,6 +86,8 @@ Flags:
   --match GLOB         only resources whose name matches, for example 'my-app-*'
   --write-plan FILE    also write the stuck resources to a plan file you can
                        edit, then fix with '{p} fix --file FILE'
+  -v, --verbose        the long output: every cause and every step. The default shows
+                       one line per resource and the command to run next
 
 It prints which cluster it is looking at first.
 
@@ -138,6 +140,9 @@ Flags:
                        derived from the object
   --context NAME       kubeconfig context to use (default: the current one)
   --file PLAN          fix every resource in a plan file made by 'scan --write-plan'
+  -v, --verbose        the long output: full causes, every step with its command,
+                       the Git details. The default is short: what is wrong, the
+                       steps in one line each, and the command to run next
 
 Many resources at once: make a plan with '{p} scan --write-plan plan.yaml'
 (add --kind, -n, --problem or --match to pick a group), edit the file, then

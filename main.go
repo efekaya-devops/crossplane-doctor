@@ -396,9 +396,11 @@ func cmdScan(args []string) int {
 	problems := fs.String("problem", "", "only resources with one of these problems, comma separated (create-failed,create-pending,...)")
 	glob := fs.String("match", "", "only resources whose name matches this glob (my-app-*)")
 	planOut := fs.String("write-plan", "", "also write the stuck resources to this plan file, to edit and use with 'fix --file'")
+	isVerbose := verboseFlag(fs)
 	if pos, err := parse(fs, args); err != nil || len(pos) != 0 {
 		return badUsage("scan", errOr(err, "scan takes no arguments, only flags"))
 	}
+	verbose = isVerbose()
 	sty := newStyle(os.Stdout)
 	flt := filter{kind: *kind, ns: *nsFilter, glob: *glob}
 	if *problems != "" {
@@ -464,11 +466,16 @@ func cmdScan(args []string) int {
 			}
 			target := t.target(u)
 			rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
-			fmt.Println(sty.bold(target))
-			for _, p := range probs {
-				fmt.Println(wrap(p.Detail, fmt.Sprintf("  %-15s ", p.Code), strings.Repeat(" ", 18), termWidth()))
-			}
 			en := externalName(u, "", rec)
+			needsID := en == "" && has(probs, "create-failed", "create-pending")
+			if verbose {
+				fmt.Println(sty.bold(target))
+				for _, p := range probs {
+					fmt.Println(wrap(p.Detail, fmt.Sprintf("  %-15s ", p.Code), strings.Repeat(" ", 18), termWidth()))
+				}
+			} else {
+				fmt.Println(sty.bold(target) + "  " + strings.Join(codes, " · "))
+			}
 			entry := planEntry{Resource: t.gvr.Resource + "." + t.gvr.Group + "/" + u.GetName(), Problems: codes, ExternalName: en}
 			if t.namespaced {
 				entry.Namespace = u.GetNamespace()
@@ -479,19 +486,34 @@ func cmdScan(args []string) int {
 				}
 			}
 			planEntries = append(planEntries, entry)
-			fmt.Println("  recovery (run `" + progName() + " fix " + target + "` for the commands):")
-			for _, s := range recoverySteps(probs, target, externalName(u, "", rec), rec, now) {
-				first, _, _ := strings.Cut(s.Title, ". ")
-				fmt.Println(wrap(strings.TrimRight(first, ".:"), fmt.Sprintf("    %-15s ", stepLabel(s.Kind, false)), strings.Repeat(" ", 20), termWidth()))
-			}
-			if en == "" && has(probs, "create-failed", "create-pending") {
-				fmt.Println(wrap("needs you: the ID of the cloud resource (xdoc cannot guess it). Find it, then run: "+progName()+" fix "+target+" --external-name '<the ID>' --apply", "    ", "    ", termWidth()))
+			if verbose {
+				fmt.Println("  recovery (run `" + progName() + " fix " + target + "` for the commands):")
+				for _, s := range recoverySteps(probs, target, en, rec, now) {
+					fmt.Println(wrap(firstSentence(s.Title), fmt.Sprintf("    %-15s ", stepLabel(s.Kind, false)), strings.Repeat(" ", 20), termWidth()))
+				}
+				if needsID {
+					fmt.Println(wrap("needs you: the ID of the cloud resource (xdoc cannot guess it). Find it, then run: "+nextCmd(target, true), "    ", "    ", termWidth()))
+				}
+			} else {
+				switch {
+				case needsID:
+					fmt.Println(wrap("needs the cloud ID: find it, then run  "+nextCmd(target, true), "  → ", "    ", termWidth()))
+				case has(probs, "create-failed", "create-pending", "paused"):
+					fmt.Println("  → " + nextCmd(target, false) + "   (leave out --apply to preview)")
+				case has(probs, "deleting"):
+					fmt.Println("  → " + progName() + " fix " + target + "   (shows the steps)")
+				default:
+					fmt.Println("  → kubectl describe " + target + "   (read the conditions and events)")
+				}
 			}
 			fmt.Println()
 			summary = append(summary, fmt.Sprintf("`%s`: %s", target, strings.Join(codes, ", ")))
 		}
 	}
 	fmt.Printf("%d of %d managed resource type(s) checked, %d stuck resource(s) found\n", listed, considered, len(summary))
+	if !verbose && len(summary) > 0 {
+		fmt.Println("Add -v for the causes and every step.")
+	}
 	if len(forbidden) > 0 {
 		eg := forbidden
 		if len(eg) > 3 {
@@ -566,6 +588,29 @@ func resolveType(mrTypes []mrType, arg string) (mrType, error) {
 }
 
 // fixer holds what fixing one or many resources shares.
+// verbose selects the long output of scan and fix (-v, --verbose).
+var verbose bool
+
+func verboseFlag(fs *flag.FlagSet) func() bool {
+	a := fs.Bool("v", false, "show the causes and every step")
+	b := fs.Bool("verbose", false, "same as -v")
+	return func() bool { return *a || *b }
+}
+
+// firstSentence is the part of a step title before ". ", without its final dot or colon.
+func firstSentence(s string) string {
+	first, _, _ := strings.Cut(s, ". ")
+	return strings.TrimRight(first, ".:")
+}
+
+// nextCmd is the one command to run next for a stuck resource.
+func nextCmd(target string, needsID bool) string {
+	if needsID {
+		return progName() + " fix " + target + " --external-name '<the ID>' --apply"
+	}
+	return progName() + " fix " + target + " --apply"
+}
+
 type fixer struct {
 	dc           dynamic.Interface
 	mrTypes      []mrType
@@ -629,8 +674,16 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 		fmt.Println("  nothing stuck found")
 		return fixNothing, nil
 	}
-	for _, p := range probs {
-		fmt.Println(wrap(p.Detail, fmt.Sprintf("  %-15s ", p.Code), strings.Repeat(" ", 18), termWidth()))
+	if verbose {
+		for _, p := range probs {
+			fmt.Println(wrap(p.Detail, fmt.Sprintf("  %-15s ", p.Code), strings.Repeat(" ", 18), termWidth()))
+		}
+	} else {
+		codes := make([]string, len(probs))
+		for i, p := range probs {
+			codes[i] = p.Code
+		}
+		fmt.Println("  " + strings.Join(codes, " · "))
 	}
 	rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
 	en := externalName(u, extName, rec)
@@ -639,22 +692,41 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 		f.sawApply = f.sawApply || s.Kind == "apply"
 		f.sawLast = f.sawLast || s.Kind == "last-resort"
 	}
-	fmt.Println("\n" + sty.bold("Steps"))
-	fmt.Println(wrap(stepLegend, "", "", termWidth()) + "\n")
-	for i, s := range steps {
-		prefix := fmt.Sprintf("  %d. [%s] ", i+1, stepLabel(s.Kind, true))
-		fmt.Println(wrap(s.Title, prefix, strings.Repeat(" ", len(prefix)), termWidth()))
-		if s.Cmd != "" {
-			fmt.Println(strings.Repeat(" ", len(prefix)) + sty.dim("$") + " " + s.Cmd)
+	if verbose {
+		fmt.Println("\n" + sty.bold("Steps"))
+		fmt.Println(wrap(stepLegend, "", "", termWidth()) + "\n")
+		for i, s := range steps {
+			prefix := fmt.Sprintf("  %d. [%s] ", i+1, stepLabel(s.Kind, true))
+			fmt.Println(wrap(s.Title, prefix, strings.Repeat(" ", len(prefix)), termWidth()))
+			if s.Cmd != "" {
+				fmt.Println(strings.Repeat(" ", len(prefix)) + sty.dim("$") + " " + s.Cmd)
+			}
+			if i < len(steps)-1 {
+				fmt.Println()
+			}
 		}
-		if i < len(steps)-1 {
-			fmt.Println()
+		if rec != nil && len(rec.KnownIssues) > 0 {
+			fmt.Println("\nKnown upstream issues:")
+			for _, ki := range rec.KnownIssues {
+				fmt.Printf("  %s (%s)\n", ki.URL, ki.State)
+			}
 		}
-	}
-	if rec != nil && len(rec.KnownIssues) > 0 {
-		fmt.Println("\nKnown upstream issues:")
-		for _, ki := range rec.KnownIssues {
-			fmt.Printf("  %s (%s)\n", ki.URL, ki.State)
+	} else if !f.apply {
+		fmt.Println()
+		n := 0
+		for _, s := range steps {
+			if s.More {
+				continue
+			}
+			n++
+			prefix := fmt.Sprintf("  %d. %-14s ", n, stepLabel(s.Kind, false))
+			fmt.Println(wrap(firstSentence(s.Title), prefix, strings.Repeat(" ", len(prefix)), termWidth()))
+			if s.Cmd != "" && s.Kind == "check" {
+				fmt.Println(strings.Repeat(" ", len(prefix)) + sty.dim("$") + " " + s.Cmd)
+			}
+		}
+		if rec != nil && len(rec.KnownIssues) > 0 {
+			fmt.Printf("\n  known issue: %s\n", rec.KnownIssues[0].URL)
 		}
 	}
 	result := fixDone
@@ -695,8 +767,15 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 		if _, err := client.Patch(ctx, name, types.MergePatchType, []byte(s.Patch), metav1.PatchOptions{}); err != nil {
 			return fixFailed, err
 		}
-		fmt.Println("done:", s.Cmd)
+		if verbose {
+			fmt.Println("done:", s.Cmd)
+		} else {
+			fmt.Println("done: " + firstSentence(s.Title))
+		}
 		unwedged = unwedged || s.Kind == "apply"
+	}
+	if !verbose && unwedged {
+		fmt.Println("Next: kubectl get " + target + " -w   (the provider reconciles; Ready should turn True)")
 	}
 	return result, nil
 }
@@ -710,7 +789,9 @@ func cmdFix(args []string) int {
 	extName := fs.String("external-name", "", "the cloud resource's real name or ID (default: derived from the object)")
 	kctx := fs.String("context", "", "kubeconfig context (default: current)")
 	file := fs.String("file", "", "fix every resource in this plan file (made by 'scan --write-plan')")
+	isVerbose := verboseFlag(fs)
 	pos, err := parse(fs, args)
+	verbose = isVerbose()
 	switch {
 	case err != nil:
 		return badUsage("fix", err.Error())
@@ -747,13 +828,28 @@ func cmdFix(args []string) int {
 		if err != nil {
 			return fail(err)
 		}
+		tgt := pos[0]
+		if *ns != "" {
+			tgt += " -n " + *ns
+		}
 		if res == fixNoName {
-			fmt.Println("\n" + wrap("Nothing was changed"+map[bool]string{true: "", false: " (dry run)"}[*apply]+": the cloud assigns this resource's ID, so "+progName()+" cannot guess the external-name. Look the ID up (step 3), then run:", "", "", termWidth()))
-			fmt.Printf("  %s fix %s --external-name '<the ID>' --apply\n", progName(), pos[0])
+			if verbose {
+				fmt.Println("\n" + wrap("Nothing was changed"+map[bool]string{true: "", false: " (dry run)"}[*apply]+": the cloud assigns this resource's ID, so "+progName()+" cannot guess the external-name. Look the ID up (step 3), then run:", "", "", termWidth()))
+				fmt.Printf("  %s fix %s --external-name '<the ID>' --apply\n", progName(), tgt)
+			} else {
+				fmt.Println("\n" + wrap("Nothing was changed: only you can find the ID. Next, with the real ID:", "", "", termWidth()))
+				fmt.Println("  " + nextCmd(tgt, true))
+			}
 			return 1
 		}
 		if !*apply && res != fixNothing {
-			fmt.Println("\n" + f.dryRunLine())
+			if verbose {
+				fmt.Println("\n" + f.dryRunLine())
+			} else if f.sawApply || f.sawLast {
+				fmt.Println("\nDry run, nothing changed. Next:  " + nextCmd(tgt, false) + "   (-v for the full steps)")
+			} else {
+				fmt.Println("\nDry run, nothing changed. Every step here is for you (-v for the full steps).")
+			}
 		}
 		return 0
 	}

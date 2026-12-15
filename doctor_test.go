@@ -150,3 +150,15 @@ func TestDryRunLine(t *testing.T) {
 		}
 	}
 }
+
+func TestFirstSentenceAndNextCmd(t *testing.T) {
+	if got := firstSentence("Find it. Then do more."); got != "Find it" {
+		t.Errorf("firstSentence = %q", got)
+	}
+	if got := nextCmd("a/b", true); !strings.Contains(got, "--external-name '<the ID>' --apply") {
+		t.Errorf("nextCmd needsID = %q", got)
+	}
+	if got := nextCmd("a/b", false); strings.Contains(got, "--external-name") || !strings.HasSuffix(got, "--apply") {
+		t.Errorf("nextCmd = %q", got)
+	}
+}

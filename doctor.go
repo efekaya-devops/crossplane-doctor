@@ -119,6 +119,7 @@ type step struct {
 	Title string
 	Cmd   string
 	Patch string // JSON merge patch sent by --apply
+	More  bool   // only shown with -v
 }
 
 func has(probs []problem, codes ...string) bool {
@@ -190,7 +191,7 @@ func recoverySteps(probs []problem, target, extName string, rec *record, now tim
 	if wedged {
 		steps = append(steps,
 			step{Kind: "check", Title: "Find the cloud resource in the provider's console or CLI. If it exists, external-name must be its name (or ID). If it does not exist, removing the lock lets the provider carry on: create it again, or finish a pending delete."},
-			step{Kind: "check", Title: "If a composition or GitOps tool sets external-name on this object, make sure it sets the same value, or it will undo the next step."},
+			step{Kind: "check", More: true, Title: "If a composition or GitOps tool sets external-name on this object, make sure it sets the same value, or it will undo the next step."},
 		)
 		steps = append(steps, lookupHints(rec)...)
 		// Providers ignore changes to the external-create-* annotations, so
@@ -224,7 +225,7 @@ func recoverySteps(probs []problem, target, extName string, rec *record, now tim
 			annotate.Cmd = fmt.Sprintf("%s fix %s --external-name '%s' --apply", progName(), target, placeholder)
 			annotate.Patch = ""
 		}
-		steps = append(steps, annotate, step{Kind: "check",
+		steps = append(steps, annotate, step{Kind: "check", More: true,
 			Title: "Watch it reconcile. If nothing changes within a few minutes, restart the provider pod.",
 			Cmd:   "kubectl get " + target + " -w"})
 	}

@@ -300,6 +300,8 @@ func TestRenderNeedsDocker(t *testing.T) {
 }
 
 func TestGitopsTool(t *testing.T) {
+	verbose = true
+	defer func() { verbose = false }()
 	u := &unstructured.Unstructured{Object: map[string]interface{}{"metadata": map[string]interface{}{
 		"name": "x", "annotations": map[string]interface{}{"argocd.argoproj.io/tracking-id": "platform-base:ec2.aws.upbound.io/Subnet:default/x"},
 	}}}

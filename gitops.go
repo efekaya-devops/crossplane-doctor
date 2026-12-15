@@ -97,6 +97,15 @@ func printOrigin(w io.Writer, st style, o origin, rec *record) {
 	}
 	width := termWidth()
 	fmt.Fprintln(w)
+	if !verbose {
+		if o.Tool != "" {
+			fmt.Fprintln(w, wrap(fmt.Sprintf("%s (%s) manages this object: a live change can be reverted. Fix live first, then in Git.", o.Tool, o.App), st.yellow("!")+" ", "  ", width))
+		}
+		if o.Composition != "" && (rec == nil || rec.Pinnable) {
+			fmt.Fprintln(w, wrap("Built by Composition "+o.Composition+". To stop it happening again, fix it in Git too: "+progName()+" lint --fix", "  ", "  ", width))
+		}
+		return
+	}
 	fmt.Fprintln(w, st.bold("Git"))
 	if o.Tool != "" {
 		fmt.Fprintln(w, wrap(fmt.Sprintf("%s manages this object (%s). If Git sets crossplane.io/external-name, a live change can be reverted by self-heal or show as out of sync. A value Git does not set stays.", o.Tool, o.App), "  "+st.yellow("!")+" ", "    ", width))
