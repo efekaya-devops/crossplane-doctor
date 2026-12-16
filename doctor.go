@@ -212,6 +212,46 @@ func shq(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
+// annotateStep sets external-name, removes the given create-* annotations and
+// adds the nudge. Without a name it asks for one instead.
+func annotateStep(target, extName string, rec *record, now time.Time, locks ...string) step {
+	// Providers ignore changes to the external-create-* annotations, so
+	// removing the lock alone does not trigger a reconcile. The extra
+	// annotation does.
+	stamp := now.UTC().Format(time.RFC3339)
+	anns := map[string]interface{}{annExtName: extName, annNudge: stamp}
+	cmd := fmt.Sprintf("kubectl annotate %s %s", target, shq(annExtName+"="+extName))
+	for _, l := range locks {
+		anns[l] = nil
+		cmd += " " + l + "-"
+	}
+	patch, _ := json.Marshal(map[string]interface{}{"metadata": map[string]interface{}{"annotations": anns}})
+	annotate := step{
+		Kind:  "apply",
+		Title: "Point Crossplane at the existing resource, remove the create lock and trigger a reconcile.",
+		Cmd:   fmt.Sprintf("%s %s=%s --overwrite", cmd, annNudge, stamp),
+		Patch: string(patch),
+	}
+	if extName == "" {
+		annotate.Kind = "input"
+		annotate.Title = "Give " + progName() + " the ID you found and it does this step: it sets the external-name, removes the create lock and triggers a reconcile. Run the command below with the real ID."
+		if rec != nil {
+			annotate.Title += fmt.Sprintf(" (This kind is %s", rec.Identity)
+			if rec.WedgeReason != "" {
+				annotate.Title += "; " + rec.WedgeReason
+			}
+			annotate.Title += ".)"
+		}
+		placeholder := "<the external-name>"
+		if rec != nil && rec.Identity == "provider-generated" {
+			placeholder = "<the full ID>"
+		}
+		annotate.Cmd = fmt.Sprintf("%s fix %s --external-name '%s' --apply", progName(), target, placeholder)
+		annotate.Patch = ""
+	}
+	return annotate
+}
+
 // recoverySteps lists what to do for the problems found. target is the kubectl
 // resource argument, including "-n <ns>" for namespaced resources.
 func recoverySteps(probs []problem, target, extName string, rec *record, now time.Time) []step {
@@ -230,39 +270,9 @@ func recoverySteps(probs []problem, target, extName string, rec *record, now tim
 			step{Kind: "check", More: true, Title: "If a composition or GitOps tool sets external-name on this object, make sure it sets the same value, or it will undo the next step."},
 		)
 		steps = append(steps, lookupHints(rec)...)
-		// Providers ignore changes to the external-create-* annotations, so
-		// removing the lock alone does not trigger a reconcile. The extra
-		// annotation does.
-		stamp := now.UTC().Format(time.RFC3339)
-		patch, _ := json.Marshal(map[string]interface{}{"metadata": map[string]interface{}{"annotations": map[string]interface{}{
-			annExtName: extName, annFailed: nil, annPending: nil, annNudge: stamp,
-		}}})
-		annotate := step{
-			Kind:  "apply",
-			Title: "Point Crossplane at the existing resource, remove the create lock and trigger a reconcile.",
-			Cmd: fmt.Sprintf("kubectl annotate %s %s %s- %s- %s=%s --overwrite",
-				target, shq(annExtName+"="+extName), annFailed, annPending, annNudge, stamp),
-			Patch: string(patch),
-		}
+		annotate := annotateStep(target, extName, rec, now, annFailed, annPending)
 		if taken {
 			annotate.Title = "Only if the resource is yours: point Crossplane at it, remove the create lock and trigger a reconcile."
-		}
-		if extName == "" {
-			annotate.Kind = "input"
-			annotate.Title = "Give " + progName() + " the ID you found and it does this step: it sets the external-name, removes the create lock and triggers a reconcile. Run the command below with the real ID."
-			if rec != nil {
-				annotate.Title += fmt.Sprintf(" (This kind is %s", rec.Identity)
-				if rec.WedgeReason != "" {
-					annotate.Title += "; " + rec.WedgeReason
-				}
-				annotate.Title += ".)"
-			}
-			placeholder := "<the external-name>"
-			if rec != nil && rec.Identity == "provider-generated" {
-				placeholder = "<the full ID>"
-			}
-			annotate.Cmd = fmt.Sprintf("%s fix %s --external-name '%s' --apply", progName(), target, placeholder)
-			annotate.Patch = ""
 		}
 		steps = append(steps, annotate, step{Kind: "check", More: true,
 			Title: "Watch it reconcile. If nothing changes within a few minutes, restart the provider pod.",
@@ -388,4 +398,21 @@ func normalizeAzureID(id string) (string, []string) {
 		fix(3, "providers")
 	}
 	return strings.Join(p, "/"), changes
+}
+
+// setNameStep is the step for an explicit --external-name when the resource is
+// not healthy and the annotation differs: it corrects a wrong name after the
+// create locks are gone. Never for a resource that is Ready and Synced.
+func setNameStep(u *unstructured.Unstructured, target, extName string, now time.Time) (step, bool) {
+	if extName == "" || u.GetAnnotations()[annExtName] == extName {
+		return step{}, false
+	}
+	ready, _ := getCondition(u, "Ready")
+	synced, _ := getCondition(u, "Synced")
+	if ready.Status != "False" && synced.Status != "False" {
+		return step{}, false
+	}
+	s := annotateStep(target, extName, nil, now)
+	s.Title = "Set external-name to the given value and trigger a reconcile."
+	return s, true
 }

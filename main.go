@@ -717,6 +717,7 @@ type fixer struct {
 	apply        bool
 	now          time.Time
 	rmFinalizers bool // --remove-finalizers
+	explicit     bool // --external-name was given on the command line
 
 	sawApply, sawLast bool // some step run so far is [xdoc does] / needs --remove-finalizers
 }
@@ -788,6 +789,11 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 	rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
 	en := externalName(u, extName, rec)
 	steps := recoverySteps(probs, target, en, rec, f.now)
+	if f.explicit && !slices.ContainsFunc(steps, func(s step) bool { return strings.Contains(s.Patch, annExtName) }) {
+		if s, ok := setNameStep(u, target, extName, f.now); ok {
+			steps = append(steps, s)
+		}
+	}
 	for _, s := range steps {
 		f.sawApply = f.sawApply || s.Kind == "apply"
 		f.sawLast = f.sawLast || s.Kind == "last-resort"
@@ -931,7 +937,7 @@ func cmdFix(args []string) int {
 	if err != nil {
 		return fail(clusterErr(err, cluster))
 	}
-	f := &fixer{dc: dc, mrTypes: mrTypes, cluster: cluster, apply: *apply, now: time.Now(), rmFinalizers: *rmFinalizers}
+	f := &fixer{dc: dc, mrTypes: mrTypes, cluster: cluster, apply: *apply, now: time.Now(), rmFinalizers: *rmFinalizers, explicit: *extName != ""}
 	if id, changes := normalizeAzureID(*extName); len(changes) > 0 {
 		*extName = id
 		fmt.Printf("note: changed %s in the ID\n", strings.Join(changes, ", "))

@@ -271,3 +271,35 @@ func TestNormalizeAzureID(t *testing.T) {
 		}
 	}
 }
+
+func TestSetNameStep(t *testing.T) {
+	const id = "/subscriptions/0/resourceGroups/rg/providers/Microsoft.ManagedIdentity/userAssignedIdentities/x"
+	healthy := mr(map[string]string{annExtName: "old"}, cond("Ready", "True", time.Hour), cond("Synced", "True", time.Hour))
+	notReady := mr(map[string]string{annExtName: "old"}, cond("Ready", "False", time.Hour), cond("Synced", "True", time.Hour))
+	notSynced := mr(map[string]string{annExtName: "old"}, cond("Ready", "True", time.Hour), cond("Synced", "False", time.Hour))
+	same := mr(map[string]string{annExtName: id}, cond("Ready", "False", time.Hour))
+	cases := []struct {
+		name string
+		u    *unstructured.Unstructured
+		ext  string
+		want bool
+	}{
+		{"ready and synced", healthy, id, false},
+		{"not ready", notReady, id, true},
+		{"not synced", notSynced, id, true},
+		{"same value", same, id, false},
+		{"no value given", notReady, "", false},
+		{"no annotation yet", mr(nil, cond("Ready", "False", time.Hour)), id, true},
+	}
+	for _, c := range cases {
+		s, ok := setNameStep(c.u, "x/demo", c.ext, now)
+		if ok != c.want {
+			t.Errorf("%s: ok = %v, want %v", c.name, ok, c.want)
+		}
+		if ok && (s.Kind != "apply" || s.Title != "Set external-name to the given value and trigger a reconcile." ||
+			!strings.Contains(s.Patch, `"crossplane.io/external-name":"`+id+`"`) ||
+			!strings.Contains(s.Patch, annNudge) || strings.Contains(s.Patch, "null")) {
+			t.Errorf("%s: step = %+v", c.name, s)
+		}
+	}
+}

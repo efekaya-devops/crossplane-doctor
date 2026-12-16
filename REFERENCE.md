@@ -299,6 +299,8 @@ A few seconds later the provider had deleted the resource and removed its own fi
 
 An Azure ID given to `--external-name` (one that starts with `/subscriptions/`) gets the case of its keyword segments fixed first. `az` returns `resourcegroups` in lower case, which the provider's ID parser rejects; `fix` changes `subscriptions`, `resourceGroups` and `providers` to the spelling the provider needs, only at their standard positions and never in a name, and prints `note: changed 'resourcegroups' to 'resourceGroups' in the ID`. Other IDs are used as given.
 
+`--external-name` also corrects a wrong value after the create locks are gone. When you pass it, the resource is not Ready or not Synced and the annotation differs, `fix` offers the `[xdoc does]` step "Set external-name to the given value and trigger a reconcile" (it sets the annotation and adds `crossplane-doctor/unwedged-at`; there are no locks to remove). It never applies to a resource that is Ready and Synced, and without `--external-name` nothing changes. Plan files (`--file`) don't get this step.
+
 ### Fixing many resources at once: plan files
 
 `scan` can write the stuck resources to a plan file, which you edit and then hand to `fix`:
