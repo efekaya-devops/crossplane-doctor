@@ -414,7 +414,9 @@ spec:
     syncOptions: ["RespectIgnoreDifferences=true"]
 ```
 
-Resources that Crossplane creates from a Composition are not applied by ArgoCD, so a live fix there causes no sync difference. Check that your Crossplane setup does not copy ArgoCD's tracking label onto them (use annotation tracking). Flux was not tested.
+Resources that Crossplane creates from a Composition are not applied by ArgoCD, so a live fix there causes no sync difference. Check that your Crossplane setup does not copy ArgoCD's tracking label onto them (use annotation tracking).
+
+Flux has no `ignoreDifferences`. To keep a live external-name annotation, put the annotation `kustomize.toolkit.fluxcd.io/ssa: IfNotPresent` on the object in Git (verified live with Flux 2.6). Flux then only sets the object's fields when it is created. Annotating the live object does not help, because Flux reads the setting from Git.
 
 ## Permissions
 
@@ -427,6 +429,15 @@ Only some commands work for everyone. Most need rights that usually only a platf
 | `fix` (dry run) | Get on the resource. A dry run also tells you if `--apply` would be refused. |
 | `fix --apply` | Patch on the resource (annotations; finalizers only with `--remove-finalizers`). |
 | `lint --cluster` | Get and list on Compositions (`apiextensions.crossplane.io`), which are cluster-scoped. |
+
+The built-in Kubernetes `view` and `edit` roles do not cover managed resources. `scan` needs the Crossplane `crossplane-view` ClusterRole (read) and `fix` needs `crossplane-edit` (patch), bound in the namespace (RoleBinding) or cluster-wide (ClusterRoleBinding). Verified on Crossplane 2.5.
+
+```sh
+kubectl create rolebinding me-crossplane-view --clusterrole=crossplane-view --user=ME -n NAMESPACE
+kubectl create rolebinding me-crossplane-edit --clusterrole=crossplane-edit --user=ME -n NAMESPACE
+```
+
+For the whole cluster use `kubectl create clusterrolebinding` with the same flags and no `-n`.
 
 What you see when rights are missing:
 
