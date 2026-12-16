@@ -84,7 +84,7 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 	var pos []string
 	for {
 		if err := fs.Parse(args); err != nil {
-			return nil, err
+			return nil, hintFlag(fs.Name(), err)
 		}
 		if fs.NArg() == 0 {
 			return pos, nil
@@ -92,6 +92,20 @@ func parse(fs *flag.FlagSet, args []string) ([]string, error) {
 		pos = append(pos, fs.Arg(0))
 		args = fs.Args()[1:]
 	}
+}
+
+// hintFlag turns an unknown-flag error into one with a likely fix.
+func hintFlag(cmd string, err error) error {
+	name, ok := strings.CutPrefix(err.Error(), "flag provided but not defined: -")
+	switch {
+	case !ok:
+		return err
+	case name == "cluster" && cmd != "lint":
+		return errors.New("unknown flag --cluster; did you mean --context?")
+	case name == "older-than" && cmd == "fix":
+		return errors.New("unknown flag --older-than; fix always considers every age; scan has --older-than")
+	}
+	return err
 }
 
 func fail(err error) int {
