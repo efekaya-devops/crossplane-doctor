@@ -162,3 +162,10 @@ func TestFirstSentenceAndNextCmd(t *testing.T) {
 		t.Errorf("nextCmd = %q", got)
 	}
 }
+
+func TestPostSlackErrorHidesURL(t *testing.T) {
+	err := postSlack("http://127.0.0.1:1/secret-token-path", "x")
+	if err == nil || strings.Contains(err.Error(), "secret-token-path") {
+		t.Errorf("error must exist and not contain the URL: %v", err)
+	}
+}
