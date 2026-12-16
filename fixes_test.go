@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"flag"
 	"io"
 	"os"
 	"path/filepath"
@@ -317,6 +318,9 @@ func TestGitopsTool(t *testing.T) {
 	if tool, _ := gitopsTool(&unstructured.Unstructured{Object: map[string]interface{}{"metadata": map[string]interface{}{"name": "x"}}}); tool != "" {
 		t.Errorf("plain object must not look GitOps-managed")
 	}
+	if argoApp(&unstructured.Unstructured{Object: map[string]interface{}{"metadata": map[string]interface{}{"name": "x", "annotations": map[string]interface{}{"argocd.argoproj.io/tracking-id": "platform-base:g/K:ns/x"}}}}) != "platform-base" || argoApp(u) != "" || argoApp(&unstructured.Unstructured{Object: map[string]interface{}{"metadata": map[string]interface{}{"name": "x", "labels": map[string]interface{}{"kustomize.toolkit.fluxcd.io/name": "apps"}}}}) != "" {
+		t.Errorf("argoApp must name ArgoCD apps only")
+	}
 	var b strings.Builder
 	printOrigin(&b, style{}, origin{Tool: "ArgoCD", App: "a", Composition: "webapp", CompRes: "web-app", XR: "XWebApp/demo"}, nil)
 	var b2 strings.Builder
@@ -369,5 +373,20 @@ func TestGitHubAndSARIF(t *testing.T) {
 	}
 	if doc["version"] != "2.1.0" || !strings.Contains(b.String(), `"startLine": 12`) || !strings.Contains(b.String(), `"ruleId": "unpinned"`) || !strings.Contains(b.String(), "partialFingerprints") {
 		t.Errorf("sarif:\n%s", b.String())
+	}
+}
+
+func TestHintFlag(t *testing.T) {
+	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	_, err := parse(fs, []string{"--cluster", "x"})
+	if err == nil || !strings.Contains(err.Error(), "did you mean --context?") {
+		t.Errorf("cluster hint: %v", err)
+	}
+	fs = flag.NewFlagSet("fix", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	_, err = parse(fs, []string{"--older-than=1h"})
+	if err == nil || !strings.Contains(err.Error(), "scan has --older-than") {
+		t.Errorf("older-than hint: %v", err)
 	}
 }

@@ -22,6 +22,7 @@ type origin struct {
 	XR          string // composite resource that owns it
 	XRTool      string // GitOps tool that manages the composite resource
 	XRApp       string
+	CompApp     string // ArgoCD application that manages the Composition itself
 }
 
 // gitopsTool reads a GitOps tool's marks from an object.
@@ -89,7 +90,28 @@ func findOrigin(ctx context.Context, c clusterInfo, dc dynamic.Interface, u *uns
 		}
 		break
 	}
+	if o.XRTool != "" && o.Composition != "" {
+		o.CompApp = compositionApp(ctx, dc, o.Composition)
+	}
 	return o
+}
+
+// compositionApp names the ArgoCD application that manages the Composition.
+// Any lookup failure (forbidden, not found) gives "".
+func compositionApp(ctx context.Context, dc dynamic.Interface, name string) string {
+	comp, err := dc.Resource(schema.GroupVersionResource{Group: "apiextensions.crossplane.io", Version: "v1", Resource: "compositions"}).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return ""
+	}
+	return argoApp(comp)
+}
+
+// argoApp returns the ArgoCD application of an object, or "".
+func argoApp(u *unstructured.Unstructured) string {
+	if tool, app := gitopsTool(u); strings.HasPrefix(tool, "ArgoCD") {
+		return app
+	}
+	return ""
 }
 
 func (o origin) any() bool { return o.Tool != "" || o.Composition != "" || o.XRTool != "" }
@@ -120,6 +142,9 @@ func printOrigin(w io.Writer, st style, o origin, rec *record) {
 			by += ", resource " + o.CompRes
 		}
 		fmt.Fprintln(w, wrap("Built by "+by+" (through "+o.XR+")."+managedXR(o), "  - ", "    ", width))
+		if o.XRTool != "" && o.CompApp != "" {
+			fmt.Fprintln(w, wrap("The Composition itself is managed by ArgoCD ("+o.CompApp+").", "  - ", "    ", width))
+		}
 		if rec != nil && !rec.Pinnable {
 			fmt.Fprintln(w, wrap("This kind's ID is assigned by the cloud, so it cannot be pinned in Git: the live annotation is the only place for it.", "  - ", "    ", width))
 		} else {
