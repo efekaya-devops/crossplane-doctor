@@ -114,3 +114,20 @@ func TestBrokenCompositions(t *testing.T) {
 		t.Fatalf("want 1 broken Composition (Helm template ignored), got %d", n)
 	}
 }
+
+func TestLintStreamUnpacksList(t *testing.T) {
+	data, err := os.ReadFile("testdata/bad/compositions.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _, _ := lintStream("x", strings.NewReader(string(data)), exceptions{})
+	var items []string
+	for _, d := range strings.Split(string(data), "\n---") {
+		items = append(items, "- "+strings.ReplaceAll(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d), "---")), "\n", "\n  "))
+	}
+	list := "apiVersion: v1\nkind: List\nitems:\n" + strings.Join(items, "\n") + "\n"
+	got, _, _ := lintStream("x", strings.NewReader(list), exceptions{})
+	if len(want) == 0 || len(got) != len(want) {
+		t.Errorf("List gave %d findings, want %d", len(got), len(want))
+	}
+}

@@ -271,11 +271,25 @@ func lintStream(file string, r io.Reader, ex exceptions) (findings []lintFinding
 		if len(doc) == 0 {
 			continue
 		}
-		u := unstructured.Unstructured{Object: doc}
-		if u.GetKind() == "Composition" && strings.HasPrefix(u.GetAPIVersion(), "apiextensions.crossplane.io/") {
-			f, n := lintComposition(file, u, ex)
-			findings, skipped = append(findings, f...), append(skipped, n...)
+		if items, ok := doc["items"].([]interface{}); ok && strings.HasSuffix(fmt.Sprint(doc["kind"]), "List") {
+			// kubectl get -o yaml wraps several objects in a List.
+			for _, it := range items {
+				if m, ok := it.(map[string]interface{}); ok {
+					f, n := lintDoc(file, unstructured.Unstructured{Object: m}, ex)
+					findings, skipped = append(findings, f...), append(skipped, n...)
+				}
+			}
 			continue
+		}
+		f, n := lintDoc(file, unstructured.Unstructured{Object: doc}, ex)
+		findings, skipped = append(findings, f...), append(skipped, n...)
+	}
+}
+
+func lintDoc(file string, u unstructured.Unstructured, ex exceptions) (findings []lintFinding, skipped []string) {
+	{
+		if u.GetKind() == "Composition" && strings.HasPrefix(u.GetAPIVersion(), "apiextensions.crossplane.io/") {
+			return lintComposition(file, u, ex)
 		}
 		// A rendered managed resource, e.g. from `crossplane render`.
 		name := u.GetAnnotations()["crossplane.io/composition-resource-name"]
@@ -291,6 +305,7 @@ func lintStream(file string, r io.Reader, ex exceptions) (findings []lintFinding
 			findings = append(findings, lintFinding{File: file, Where: name, Kind: u.GetKind(), Msg: p.Text, Res: name, Prob: p})
 		}
 	}
+	return findings, nil
 }
 
 func lintComposition(file string, comp unstructured.Unstructured, ex exceptions) (findings []lintFinding, skipped []string) {
