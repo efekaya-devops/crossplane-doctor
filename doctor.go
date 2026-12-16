@@ -267,15 +267,41 @@ func lookupHints(rec *record) []step {
 			Title: "Look the subnet up in the AWS CLI:",
 			Cmd:   "aws ec2 describe-subnets --region <region> --filters Name=vpc-id,Values=<vpc-id> Name=cidr-block,Values=<cidr> --query 'Subnets[].SubnetId' --output text"}}
 	case rec.Provider == "provider-upjet-azure":
-		return []step{{Kind: "check",
-			Title: "Look the resource up in Azure:",
-			Cmd:   "az resource list --name <name> --query '[].id' -o tsv"}}
+		title, cmd := azureHint(rec)
+		return []step{{Kind: "check", Title: title, Cmd: cmd}}
 	case rec.TerraformType == "aws_network_acl_rule":
 		return []step{{Kind: "check",
 			Title: "Compute the rule's cloud ID offline:",
 			Cmd:   progName() + " hashid nacl-rule --nacl <acl-id> --rule <number> --egress=<true|false> --protocol <protocol as written in the MR>"}}
 	}
 	return nil
+}
+
+// azureHints are verified `az` lookups for kinds that `az resource list` cannot find.
+var azureHints = map[string][2]string{
+	"azurerm_subnet":                 {"Look the subnet up in Azure:", "az network vnet subnet show -g <rg> --vnet-name <vnet> -n <name> --query id -o tsv"},
+	"azurerm_role_assignment":        {"Look the role assignment up in Azure:", `az role assignment list --all --query "[?principalId=='<principal-id>' && roleDefinitionName=='<role>'].id" -o tsv`},
+	"azurerm_management_lock":        {"Look the lock up in Azure:", `az lock list --resource-group <rg> --query "[?name=='<name>'].id" -o tsv`},
+	"azurerm_resource_group":         {"Look the resource group up in Azure:", "az group show -n <name> --query id -o tsv"},
+	"azurerm_linux_function_app":     {"Look the function app up in Azure:", "az functionapp show -n <name> -g <rg> --query id -o tsv"},
+	"azurerm_windows_function_app":   {"Look the function app up in Azure:", "az functionapp show -n <name> -g <rg> --query id -o tsv"},
+	"azurerm_linux_web_app":          {"Look the web app up in Azure:", "az webapp show -n <name> -g <rg> --query id -o tsv"},
+	"azurerm_windows_web_app":        {"Look the web app up in Azure:", "az webapp show -n <name> -g <rg> --query id -o tsv"},
+	"azurerm_user_assigned_identity": {"Look the identity up in Azure (the ID comes back with a lower-case resourcegroups segment):", "az identity show -g <rg> -n <name> --query id -o tsv"},
+}
+
+// azureHint picks the lookup for an Azure kind: a per-kind command, else
+// `az resource list` narrowed by type for top-level kinds, else the generic one.
+func azureHint(rec *record) (title, cmd string) {
+	if h, ok := azureHints[rec.TerraformType]; ok {
+		return h[0], h[1]
+	}
+	title = "Look the resource up in Azure:"
+	// Only top-level types (ns/type); child types are invisible to `az resource list`.
+	if strings.Count(rec.CloudType, "/") == 1 && strings.HasPrefix(rec.IDTemplate, "/subscriptions/") && strings.Count(rec.IDTemplate, "/providers/") == 1 {
+		return title, "az resource list --resource-type " + rec.CloudType + " --name <name> --query '[].id' -o tsv"
+	}
+	return title, "az resource list --name <name> --query '[].id' -o tsv"
 }
 
 // stepLabel says who does a step: the user by hand, or xdoc when --apply is given.

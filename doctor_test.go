@@ -184,3 +184,31 @@ func TestScanProgressQuietWhenFast(t *testing.T) {
 		t.Errorf("a fast scan must print no progress, wrote %d bytes", fi.Size())
 	}
 }
+
+func TestAzureHint(t *testing.T) {
+	top := "/subscriptions/{subscriptionId}/resourceGroups/{resource_group_name}/providers/Microsoft.Network/virtualNetworks/{name}"
+	for _, c := range []struct {
+		name string
+		rec  record
+		want string
+	}{
+		{"subnet", record{TerraformType: "azurerm_subnet", CloudType: "Microsoft.Network/virtualNetworks/subnets", IDTemplate: top + "/subnets/{name}"}, "az network vnet subnet show -g <rg> --vnet-name <vnet> -n <name> --query id -o tsv"},
+		{"role assignment", record{TerraformType: "azurerm_role_assignment"}, `az role assignment list --all --query "[?principalId=='<principal-id>' && roleDefinitionName=='<role>'].id" -o tsv`},
+		{"lock", record{TerraformType: "azurerm_management_lock"}, `az lock list --resource-group <rg> --query "[?name=='<name>'].id" -o tsv`},
+		{"resource group", record{TerraformType: "azurerm_resource_group"}, "az group show -n <name> --query id -o tsv"},
+		{"function app", record{TerraformType: "azurerm_linux_function_app"}, "az functionapp show -n <name> -g <rg> --query id -o tsv"},
+		{"web app", record{TerraformType: "azurerm_windows_web_app"}, "az webapp show -n <name> -g <rg> --query id -o tsv"},
+		{"identity", record{TerraformType: "azurerm_user_assigned_identity"}, "az identity show -g <rg> -n <name> --query id -o tsv"},
+		{"top-level typed", record{TerraformType: "azurerm_virtual_network", CloudType: "Microsoft.Network/virtualNetworks", IDTemplate: top}, "az resource list --resource-type Microsoft.Network/virtualNetworks --name <name> --query '[].id' -o tsv"},
+		{"child typed, no specific hint", record{TerraformType: "azurerm_other_child", CloudType: "Microsoft.Network/virtualNetworks/other", IDTemplate: top + "/other/{name}"}, "az resource list --name <name> --query '[].id' -o tsv"},
+		{"untyped", record{TerraformType: "azurerm_unknown"}, "az resource list --name <name> --query '[].id' -o tsv"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			c.rec.Provider = "provider-upjet-azure"
+			hs := lookupHints(&c.rec)
+			if len(hs) != 1 || hs[0].Cmd != c.want {
+				t.Fatalf("got %+v, want cmd %q", hs, c.want)
+			}
+		})
+	}
+}

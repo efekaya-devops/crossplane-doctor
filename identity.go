@@ -24,6 +24,7 @@ type record struct {
 	ExternalNameIs  string       `json:"externalNameIs"`
 	BaseClass       string       `json:"baseClass"`
 	IDTemplate      string       `json:"idTemplate"`
+	CloudType       string       `json:"cloudResourceType"`
 	Pinnable        bool         `json:"pinnable"`
 	WedgeRisk       string       `json:"wedgeRisk"`
 	WedgeReason     string       `json:"wedgeReason"`
