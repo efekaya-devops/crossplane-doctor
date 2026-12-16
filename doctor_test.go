@@ -1,7 +1,9 @@
 package main
 
 import (
+	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -167,5 +169,18 @@ func TestPostSlackErrorHidesURL(t *testing.T) {
 	err := postSlack("http://127.0.0.1:1/secret-token-path", "x")
 	if err == nil || strings.Contains(err.Error(), "secret-token-path") {
 		t.Errorf("error must exist and not contain the URL: %v", err)
+	}
+}
+
+func TestScanProgressQuietWhenFast(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var done atomic.Int64
+	stop := scanProgress(f, &done, 10)
+	stop()
+	if fi, _ := f.Stat(); fi.Size() != 0 {
+		t.Errorf("a fast scan must print no progress, wrote %d bytes", fi.Size())
 	}
 }

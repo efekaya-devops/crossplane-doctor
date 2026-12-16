@@ -16,14 +16,64 @@ The structural fix for the second case is to set `crossplane.io/external-name` i
 
 ### Lint in CI
 
-In CI (GitHub Actions):
+The snippets call the `crossplane-doctor` binary that `go install` puts on the path. If you link it as `xdoc` (see the README), the commands are the same.
+
+Every variant starts the same way. Check out the repo, install Go, and install the tool:
 
 ```yaml
-- run: go install github.com/efekaya-devops/crossplane-doctor@latest
-- run: crossplane-doctor lint -o github --baseline xdoc-baseline.json
+name: crossplane lint
+on: pull_request
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - run: go install github.com/efekaya-devops/crossplane-doctor@latest
+      - run: echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - run: crossplane-doctor lint -o github --baseline xdoc-baseline.json .
 ```
 
-`-o github` shows each finding as an annotation on the pull request line. `--baseline` ignores the findings recorded by `crossplane-doctor lint --write-baseline xdoc-baseline.json` (commit that file once), so an existing repo can adopt the check and only new findings fail the build. For GitHub code scanning use `-o sarif > xdoc.sarif` and upload it with `github/codeql-action/upload-sarif`. Exit codes: 0 clean, 1 findings, 2 error, nothing checked, a Composition that could not be rendered, or a Composition file that is not valid YAML (skipped Helm templates are fine). Every skipped file is listed, and a failed render says which step stopped it and what to change.
+`-o github` shows each finding as an annotation on the pull request line. Before you add this job, record the findings that already exist and commit the file once:
+
+```sh
+crossplane-doctor lint --write-baseline xdoc-baseline.json .
+git add xdoc-baseline.json
+git commit -m "Add lint baseline"
+```
+
+`--baseline` ignores the findings in that file, so only new findings fail the build. Findings match the baseline by path relative to the baseline's own directory, so lint can run from any directory as long as `--baseline` points at the file.
+
+Exit codes: 0 clean, 1 findings, 2 error, nothing checked, a Composition that could not be rendered, or a Composition file that is not valid YAML (skipped Helm templates are fine). Every skipped file is listed.
+
+**SARIF for code scanning.** Add `security-events: write` to the job permissions, then replace the last `run` step with these. The lint step writes the report even when it finds problems, so the upload step runs with `if: always()`. Code scanning on a private repo needs GitHub Advanced Security.
+
+```yaml
+      - run: crossplane-doctor lint -o sarif . > xdoc.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: xdoc.sarif
+```
+
+Add `--baseline xdoc-baseline.json` to the lint command if you want the baseline to apply here too.
+
+**Rendered Compositions (`lint --render`).** This needs Docker and the `crossplane` CLI. Docker is on `ubuntu-latest`. The CLI is not, so install it in a step before the lint:
+
+```yaml
+      - name: Install crossplane CLI
+        run: |
+          curl -sL "https://raw.githubusercontent.com/crossplane/crossplane/main/install.sh" | sh
+          sudo mv crossplane /usr/local/bin/
+      - run: crossplane-doctor lint --render .
+```
+
+The install script comes from the `main` branch, so the CLI version is not pinned. Render pulls Function images from a registry, so the runner needs network access to it. A failed render exits 2 and the report names the step that failed.
 
 ## Commands
 

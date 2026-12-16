@@ -131,3 +131,28 @@ func TestLintStreamUnpacksList(t *testing.T) {
 		t.Errorf("List gave %d findings, want %d", len(got), len(want))
 	}
 }
+
+func TestBaselineSurvivesPathSpelling(t *testing.T) {
+	dir := t.TempDir()
+	src, _ := os.ReadFile("testdata/bad/compositions.yaml")
+	comp := filepath.Join(dir, "c.yaml")
+	if err := os.WriteFile(comp, src, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	base := filepath.Join(dir, "base.json")
+	found, _, _ := lintStream(comp, strings.NewReader(string(src)), exceptions{})
+	if n, err := writeBaseline(base, found); err != nil || n == 0 {
+		t.Fatalf("writeBaseline: %d %v", n, err)
+	}
+	// Same file, spelled relative to the baseline's directory, from another cwd.
+	old, _ := os.Getwd()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chdir(old)
+	found2, _, _ := lintStream("c.yaml", strings.NewReader(string(src)), exceptions{})
+	kept, known, err := applyBaseline(base, found2)
+	if err != nil || known == 0 || len(kept) != 0 {
+		t.Errorf("baseline ignored: kept=%d known=%d err=%v", len(kept), known, err)
+	}
+}

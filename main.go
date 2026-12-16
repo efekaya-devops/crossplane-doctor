@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -327,7 +328,7 @@ func kube(kctx string) (dynamic.Interface, clusterInfo, error) {
 	if err != nil {
 		return nil, clusterInfo{}, err
 	}
-	cfg.QPS, cfg.Burst = 50, 100 // providers install hundreds of CRDs
+	cfg.QPS, cfg.Burst = 200, 400 // providers install hundreds of CRDs; the server's own flow control still protects it
 	dc, err := dynamic.NewForConfig(cfg)
 	disc, derr := discovery.NewDiscoveryClientForConfig(cfg)
 	if err == nil {
@@ -399,6 +400,49 @@ func managedTypes(ctx context.Context, c clusterInfo) ([]mrType, error) {
 	return out, nil
 }
 
+// scanProgress tells the user the scan is working: a live counter on a
+// terminal, a line every 10 s otherwise (logs, CI). It prints nothing for a
+// scan that finishes within 2 s. The returned func stops it.
+func scanProgress(w *os.File, done *atomic.Int64, total int) (stop func()) {
+	tty := false
+	if fi, err := w.Stat(); err == nil {
+		tty = fi.Mode()&os.ModeCharDevice != 0
+	}
+	quit, finished := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(finished)
+		start := time.Now()
+		every := 10 * time.Second
+		if tty {
+			every = 500 * time.Millisecond
+		}
+		t := time.NewTicker(every)
+		defer t.Stop()
+		shown := false
+		for {
+			select {
+			case <-quit:
+				if shown && tty {
+					fmt.Fprint(w, "\r\x1b[K")
+				}
+				return
+			case <-t.C:
+				if time.Since(start) < 2*time.Second {
+					continue
+				}
+				shown = true
+				msg := fmt.Sprintf("still scanning: %d of %d resource types listed (%ds)", done.Load(), total, int(time.Since(start).Seconds()))
+				if tty {
+					fmt.Fprint(w, "\r\x1b[K"+msg)
+				} else {
+					fmt.Fprintln(w, msg)
+				}
+			}
+		}
+	}()
+	return func() { close(quit); <-finished }
+}
+
 func cmdScan(args []string) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -457,6 +501,8 @@ func cmdScan(args []string) int {
 		todo = append(todo, &listed1{t: t})
 	}
 	var wg sync.WaitGroup
+	var done atomic.Int64
+	stopProgress := scanProgress(os.Stderr, &done, len(todo))
 	sem := make(chan struct{}, 16)
 	for _, j := range todo {
 		wg.Add(1)
@@ -465,9 +511,11 @@ func cmdScan(args []string) int {
 			defer wg.Done()
 			defer func() { <-sem }()
 			j.list, j.err = dc.Resource(j.t.gvr).Namespace(flt.ns).List(ctx, metav1.ListOptions{})
+			done.Add(1)
 		}(j)
 	}
 	wg.Wait()
+	stopProgress()
 	for _, j := range todo {
 		t, list, err := j.t, j.list, j.err
 		considered++

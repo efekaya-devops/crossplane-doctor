@@ -7,12 +7,18 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 )
 
 // fingerprint identifies a finding without its line number, so it survives edits above it.
-func fingerprint(f lintFinding) string {
+func fingerprint(f lintFinding) string { return fingerprintIn(f, ".") }
+
+// fingerprintIn identifies a finding by its path relative to dir, so the same
+// file matches whether it was passed as a relative or an absolute path, and from
+// any working directory.
+func fingerprintIn(f lintFinding, dir string) string {
 	rule := "problem"
 	if f.Prob != nil && f.Prob.Rule != "" {
 		rule = f.Prob.Rule
@@ -20,7 +26,15 @@ func fingerprint(f lintFinding) string {
 	if f.Maybe {
 		rule = "template-maybe"
 	}
-	key := strings.Join([]string{rule, f.File, f.Comp, f.Step, f.Res, f.Kind}, "|")
+	file := f.File
+	if abs, err := realAbs(file); err == nil {
+		if base, err := realAbs(dir); err == nil {
+			if rel, err := filepath.Rel(base, abs); err == nil {
+				file = filepath.ToSlash(rel)
+			}
+		}
+	}
+	key := strings.Join([]string{rule, file, f.Comp, f.Step, f.Res, f.Kind}, "|")
 	sum := sha256.Sum256([]byte(key))
 	return hex.EncodeToString(sum[:8])
 }
@@ -53,7 +67,7 @@ func writeBaseline(file string, findings []lintFinding) (int, error) {
 		if f.Maybe {
 			continue
 		}
-		b.Findings = append(b.Findings, baselineEntry{fingerprint(f), ruleOf(f), f.File, f.place() + " (" + f.Kind + ")"})
+		b.Findings = append(b.Findings, baselineEntry{fingerprintIn(f, filepath.Dir(file)), ruleOf(f), f.File, f.place() + " (" + f.Kind + ")"})
 	}
 	slices.SortFunc(b.Findings, func(x, y baselineEntry) int { return strings.Compare(x.File+x.ID, y.File+y.ID) })
 	out, err := json.MarshalIndent(b, "", "  ")
@@ -78,7 +92,7 @@ func applyBaseline(file string, findings []lintFinding) (kept []lintFinding, kno
 		have[e.ID] = true
 	}
 	for _, f := range findings {
-		if !f.Maybe && have[fingerprint(f)] {
+		if !f.Maybe && have[fingerprintIn(f, filepath.Dir(file))] {
 			known++
 			continue
 		}
@@ -161,4 +175,17 @@ func printSARIF(w io.Writer, findings []lintFinding) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(doc)
+}
+
+// realAbs is the absolute path with symlinks resolved (/var -> /private/var on
+// macOS), so two spellings of one file compare equal.
+func realAbs(p string) (string, error) {
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return "", err
+	}
+	if r, err := filepath.EvalSymlinks(abs); err == nil {
+		return r, nil
+	}
+	return abs, nil
 }

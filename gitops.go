@@ -37,6 +37,10 @@ func gitopsTool(u *unstructured.Unstructured) (tool, app string) {
 	if n := l["helm.toolkit.fluxcd.io/name"]; n != "" {
 		return "Flux", l["helm.toolkit.fluxcd.io/namespace"] + "/" + n
 	}
+	// ArgoCD with resourceTrackingMethod: label. Helm sets the same instance label, so it is a weaker signal.
+	if n := l["app.kubernetes.io/instance"]; n != "" && l["app.kubernetes.io/managed-by"] != "Helm" {
+		return "ArgoCD (by label)", n
+	}
 	return "", ""
 }
 
@@ -99,7 +103,7 @@ func printOrigin(w io.Writer, st style, o origin, rec *record) {
 	fmt.Fprintln(w)
 	if !verbose {
 		if o.Tool != "" {
-			fmt.Fprintln(w, wrap(fmt.Sprintf("%s (%s) manages this object: a live change can be reverted. Fix live first, then in Git.", o.Tool, o.App), st.yellow("!")+" ", "  ", width))
+			fmt.Fprintln(w, wrap(fmt.Sprintf("%s manages this object (%s): a live change can be reverted. Fix live first, then in Git.", o.Tool, o.App), st.yellow("!")+" ", "  ", width))
 		}
 		if o.Composition != "" && (rec == nil || rec.Pinnable) {
 			fmt.Fprintln(w, wrap("Built by Composition "+o.Composition+". To stop it happening again, fix it in Git too: "+progName()+" lint --diff", "  ", "  ", width))
