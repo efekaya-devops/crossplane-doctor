@@ -675,9 +675,10 @@ func (f *fixer) dryRunLine() string {
 type fixResult int
 
 const (
-	fixDone    fixResult = iota // steps printed (dry run) or performed
-	fixNothing                  // the resource is not stuck (any more)
-	fixNoName                   // needs an external-name that was not given
+	fixDone     fixResult = iota // steps printed (dry run) or performed
+	fixNothing                   // the resource is not stuck (any more)
+	fixNoName                    // needs an external-name that was not given
+	fixNoAction                  // --apply ran, but no step of xdoc applies to this problem
 	fixFailed
 )
 
@@ -786,7 +787,7 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 	}
 
 	fmt.Println()
-	unwedged := false
+	unwedged, patched := false, 0
 	for _, s := range steps {
 		if s.Patch == "" {
 			continue
@@ -809,7 +810,12 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 		} else {
 			fmt.Println("done: " + firstSentence(s.Title))
 		}
+		patched++
 		unwedged = unwedged || s.Kind == "apply"
+	}
+	if patched == 0 {
+		fmt.Println("Nothing was changed: no step of " + progName() + " applies to this problem. Follow the [you do] steps (-v shows them).")
+		return fixNoAction, nil
 	}
 	if !verbose && unwedged {
 		fmt.Println("Next: kubectl get " + target + " -w   (the provider reconciles; Ready should turn True)")
@@ -869,6 +875,9 @@ func cmdFix(args []string) int {
 		if *ns != "" {
 			tgt += " -n " + *ns
 		}
+		if res == fixNoAction {
+			return 1
+		}
 		if res == fixNoName {
 			if verbose {
 				fmt.Println("\n" + wrap("Nothing was changed"+map[bool]string{true: "", false: " (dry run)"}[*apply]+": the cloud assigns this resource's ID, so "+progName()+" cannot guess the external-name. Look the ID up (step 3), then run:", "", "", termWidth()))
@@ -907,15 +916,15 @@ func cmdFix(args []string) int {
 	if *apply {
 		verb = "fixed"
 	}
-	fmt.Printf("\n%d resource(s) in the plan: %d %s, %d not stuck any more, %d need an externalName, %d failed\n",
-		len(plan.Resources), counts[fixDone], verb, counts[fixNothing], counts[fixNoName], counts[fixFailed])
+	fmt.Printf("\n%d resource(s) in the plan: %d %s, %d not stuck any more, %d need an externalName, %d with no automatic step, %d failed\n",
+		len(plan.Resources), counts[fixDone], verb, counts[fixNothing], counts[fixNoName], counts[fixNoAction], counts[fixFailed])
 	if !*apply {
 		fmt.Println(f.dryRunLine())
 	}
 	switch {
 	case counts[fixFailed] > 0:
 		return 2
-	case counts[fixNoName] > 0:
+	case counts[fixNoName] > 0, counts[fixNoAction] > 0:
 		return 1
 	}
 	return 0
