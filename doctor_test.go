@@ -303,3 +303,71 @@ func TestSetNameStep(t *testing.T) {
 		}
 	}
 }
+
+func linuxFunctionApp(extName string, readyAgo time.Duration, readyStatus string) *unstructured.Unstructured {
+	stamp := ts(40 * time.Minute)
+	ann := map[string]string{annPending: stamp, annSucceeded: stamp}
+	if extName != "" {
+		ann[annExtName] = extName
+	}
+	u := mr(ann, cond("Ready", readyStatus, readyAgo), cond("Synced", "True", readyAgo))
+	u.SetAPIVersion("web.azure.upbound.io/v1beta1")
+	u.SetKind("LinuxFunctionApp")
+	return u
+}
+
+func TestNameNotRecorded(t *testing.T) {
+	cases := []struct {
+		name string
+		u    *unstructured.Unstructured
+		want string
+	}{
+		{"live wedge", linuxFunctionApp("", 30*time.Minute, "False"), "name-not-recorded,not-ready"},
+		{"too young", linuxFunctionApp("", 5*time.Minute, "False"), ""},
+		{"name recorded", linuxFunctionApp("/subscriptions/0/x", 30*time.Minute, "False"), "not-ready"},
+		{"ready", linuxFunctionApp("", 30*time.Minute, "True"), ""},
+	}
+	for _, c := range cases {
+		if got := codes(classify(c.u, now, 15*time.Minute)); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+
+	u := linuxFunctionApp("", 30*time.Minute, "False")
+	probs := classify(u, now, 15*time.Minute)
+	if !strings.Contains(probs[0].Detail, "the provider reported the create as done but never recorded the external-name") {
+		t.Errorf("cause = %q", probs[0].Detail)
+	}
+	rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
+	kinds := func(steps []step) string {
+		var k []string
+		for _, s := range steps {
+			k = append(k, s.Kind)
+		}
+		return strings.Join(k, ",")
+	}
+
+	// Provider-generated ID: look it up, then give it to xdoc, then restart the provider.
+	steps := recoverySteps(probs, "x/demo", "", rec, now)
+	if got := kinds(steps); got != "check,check,input,check" {
+		t.Fatalf("steps = %s", got)
+	}
+	if !strings.Contains(steps[1].Cmd, "az functionapp show") || !strings.Contains(steps[2].Cmd, "--external-name") ||
+		!strings.Contains(steps[3].Title, "restart the provider pod; the provider keeps state that annotations do not clear.") {
+		t.Errorf("steps = %+v", steps)
+	}
+
+	// With the ID: sets the name, drops pending only, nudges.
+	const id = "/subscriptions/0/resourceGroups/rg/providers/Microsoft.Web/sites/app"
+	steps = recoverySteps(probs, "x/demo", id, rec, now)
+	want := `{"metadata":{"annotations":{"crossplane-doctor/unwedged-at":"2026-01-01T12:00:00Z","crossplane.io/external-create-pending":null,"crossplane.io/external-name":"` + id + `"}}}`
+	if got := kinds(steps); got != "check,check,apply,check" || steps[2].Patch != want {
+		t.Errorf("steps = %s, patch %s", got, steps[2].Patch)
+	}
+
+	// Derivable name (kind without a dataset record): xdoc does it without input.
+	steps = recoverySteps(probs, "x/demo", "demo", nil, now)
+	if got := kinds(steps); got != "check,apply,check" {
+		t.Errorf("derivable steps = %s", got)
+	}
+}

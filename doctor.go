@@ -125,6 +125,11 @@ func classify(u *unstructured.Unstructured, now time.Time, olderThan time.Durati
 		out = append(out, problem{Code: "create-pending", Detail: fmt.Sprintf(
 			"a create started at %s never recorded a result. Crossplane will not reconcile or delete this resource until the pending annotation is removed.", ann[annPending])})
 	}
+	// The create succeeded but the provider never wrote the name back.
+	if hasSucceeded && ann[annExtName] == "" && hasReady && ready.Status == "False" && now.Sub(ready.Since) > olderThan {
+		out = append(out, problem{Code: "name-not-recorded", Detail: fmt.Sprintf(
+			"the provider reported the create as done but never recorded the external-name (external-create-succeeded: %s). The cloud resource probably exists.", ann[annSucceeded])})
+	}
 	if hasReady && ready.Status == "False" && now.Sub(ready.Since) > olderThan {
 		out = append(out, problem{Code: "not-ready", Detail: fmt.Sprintf("Ready=False for %s: %s", age(now.Sub(ready.Since)), condText(ready))})
 	}
@@ -278,7 +283,14 @@ func recoverySteps(probs []problem, target, extName string, rec *record, now tim
 			Title: "Watch it reconcile. If nothing changes within a few minutes, restart the provider pod.",
 			Cmd:   "kubectl get " + target + " -w"})
 	}
-	if !wedged && has(probs, "not-ready", "not-synced", "no-status", "deleting") {
+	nnr := has(probs, "name-not-recorded")
+	if !wedged && nnr {
+		steps = append(steps, step{Kind: "check", Title: "The create succeeded, so the cloud resource should exist. Find it in the provider's console or CLI: external-name must be its name (or ID)."})
+		steps = append(steps, lookupHints(rec)...)
+		steps = append(steps, annotateStep(target, extName, rec, now, annPending), step{Kind: "check",
+			Title: "If nothing changes within a few minutes, restart the provider pod; the provider keeps state that annotations do not clear."})
+	}
+	if !wedged && !nnr && has(probs, "not-ready", "not-synced", "no-status", "deleting") {
 		title := "Read the condition message and the events. Common causes: a missing or wrong ProviderConfig or credentials, a value the cloud API rejects, a dependency that is not ready, or (when deleting) something in the cloud that still depends on this resource."
 		if has(probs, "no-status") {
 			title = "No provider has touched this resource. Check that the provider for this kind is installed and healthy (kubectl get providers) and that the ProviderConfig it references exists."

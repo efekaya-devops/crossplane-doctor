@@ -223,10 +223,13 @@ Read-only. Lists every CRD in the `managed` category (the same set `kubectl get 
 |---|---|
 | `create-failed` | `external-create-failed` is set, no `external-create-succeeded` after it, and the resource isn't Ready |
 | `create-pending` | `external-create-pending` is set with no result after it, for longer than `--older-than` |
+| `name-not-recorded` | `external-create-succeeded` is set, `external-name` is empty and Ready has been False for longer than `--older-than`: the provider reported the create as done but never recorded the name |
 | `not-ready` / `not-synced` | the Ready or Synced condition has been False for longer than `--older-than` |
 | `no-status` | no conditions at all after `--older-than`: no provider has picked it up |
 | `deleting` | deletion was requested longer than `--older-than` ago |
 | `paused` | it is being deleted while `crossplane.io/paused=true` |
+
+Steps for `name-not-recorded`: look the cloud resource up (lookup hint), then `fix <kind>/<name> --external-name <ID> --apply`, which sets external-name, removes `external-create-pending` if present and adds `crossplane-doctor/unwedged-at`. For kinds whose external-name can be derived (not provider-generated in the dataset) that step is `[xdoc does]` without an ID. The last step is yours: if nothing changes within a few minutes, restart the provider pod, because the provider keeps state that annotations do not clear. Seen live on an Azure `LinuxFunctionApp` (provider v2.5.6): the app exists, both create annotations carry the same timestamp, Ready stays False `Creating`; there the provider could not observe the app even after the name was set, so `xdoc` can unwedge the object but not make that kind observable.
 
 `create-failed` has no age check, because every failed retry writes a new timestamp. A Ready resource that still carries an old `external-create-failed` annotation is not reported; providers never remove it.
 

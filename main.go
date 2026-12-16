@@ -561,7 +561,7 @@ func cmdScan(args []string) int {
 			target := t.target(u)
 			rec, _ := lookupRecord(u.GetAPIVersion(), u.GetKind())
 			en := externalName(u, "", rec)
-			needsID := en == "" && has(probs, "create-failed", "create-pending")
+			needsID := en == "" && has(probs, "create-failed", "create-pending", "name-not-recorded")
 			if verbose {
 				fmt.Println(sty.bold(target))
 				for _, p := range probs {
@@ -592,7 +592,7 @@ func cmdScan(args []string) int {
 				switch {
 				case needsID:
 					fmt.Println(wrap("needs the cloud ID: find it, then run  "+nextCmd(target, true), "  → ", "    ", termWidth()))
-				case has(probs, "create-failed", "create-pending", "paused"):
+				case has(probs, "create-failed", "create-pending", "name-not-recorded", "paused"):
 					fmt.Println("  → " + nextCmd(target, false) + "   (leave out --apply to preview)")
 				case has(probs, "deleting"):
 					fmt.Println("  → " + progName() + " fix " + target + "   (shows the steps)")
@@ -836,7 +836,7 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 		}
 	}
 	result := fixDone
-	if en == "" && has(probs, "create-failed", "create-pending") {
+	if en == "" && has(probs, "create-failed", "create-pending", "name-not-recorded") {
 		result = fixNoName
 	}
 	if has(probs, "create-failed", "create-pending") {

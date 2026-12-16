@@ -68,13 +68,14 @@ ClusterRole has it), or in one namespace with -n. That is usually a platform
 admin. Without it you get a warning per missing permission and exit code 2.
 
 Problems it reports:
-  create-failed    an external create failed and none succeeded after it
-  create-pending   a create started and never recorded a result (the lock)
-  not-ready        Ready=False for longer than --older-than
-  not-synced       Synced=False for longer than --older-than
-  no-status        no provider has picked the resource up
-  deleting         deletion requested, still held by finalizers
-  paused           being deleted while crossplane.io/paused=true
+  create-failed      an external create failed and none succeeded after it
+  create-pending     a create started and never recorded a result (the lock)
+  name-not-recorded  the create succeeded but the external-name was never recorded
+  not-ready          Ready=False for longer than --older-than
+  not-synced         Synced=False for longer than --older-than
+  no-status          no provider has picked the resource up
+  deleting           deletion requested, still held by finalizers
+  paused             being deleted while crossplane.io/paused=true
 
 Flags:
   --older-than D       only report problems older than D (default 15m)
