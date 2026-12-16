@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -439,19 +440,37 @@ func cmdScan(args []string) int {
 	var forbidden []string
 	var planEntries []planEntry
 	planHints := map[int]string{}
+	// List the types concurrently (a cluster can have 1000+); report in the original order.
+	type listed1 struct {
+		t    mrType
+		list *unstructured.UnstructuredList
+		err  error
+	}
+	var todo []*listed1
 	for _, t := range mrTypes {
 		if !flt.typeMatches(t) {
 			continue
 		}
-		listNS := ""
-		if flt.ns != "" {
-			if !t.namespaced {
-				continue // cluster-scoped types have no namespace
-			}
-			listNS = flt.ns
+		if flt.ns != "" && !t.namespaced {
+			continue // cluster-scoped types have no namespace
 		}
+		todo = append(todo, &listed1{t: t})
+	}
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 16)
+	for _, j := range todo {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(j *listed1) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			j.list, j.err = dc.Resource(j.t.gvr).Namespace(flt.ns).List(ctx, metav1.ListOptions{})
+		}(j)
+	}
+	wg.Wait()
+	for _, j := range todo {
+		t, list, err := j.t, j.list, j.err
 		considered++
-		list, err := dc.Resource(t.gvr).Namespace(listNS).List(ctx, metav1.ListOptions{})
 		if err == nil {
 			listed++
 		}
