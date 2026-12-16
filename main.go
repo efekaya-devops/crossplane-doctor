@@ -932,6 +932,10 @@ func cmdFix(args []string) int {
 		return fail(clusterErr(err, cluster))
 	}
 	f := &fixer{dc: dc, mrTypes: mrTypes, cluster: cluster, apply: *apply, now: time.Now(), rmFinalizers: *rmFinalizers}
+	if id, changes := normalizeAzureID(*extName); len(changes) > 0 {
+		*extName = id
+		fmt.Printf("note: changed %s in the ID\n", strings.Join(changes, ", "))
+	}
 
 	if *file == "" {
 		typeArg, name, _ := strings.Cut(pos[0], "/")

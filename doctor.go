@@ -326,7 +326,7 @@ var azureHints = map[string][2]string{
 	"azurerm_windows_function_app":   {"Look the function app up in Azure:", "az functionapp show -n <name> -g <rg> --query id -o tsv"},
 	"azurerm_linux_web_app":          {"Look the web app up in Azure:", "az webapp show -n <name> -g <rg> --query id -o tsv"},
 	"azurerm_windows_web_app":        {"Look the web app up in Azure:", "az webapp show -n <name> -g <rg> --query id -o tsv"},
-	"azurerm_user_assigned_identity": {"Look the identity up in Azure (the ID comes back with a lower-case resourcegroups segment):", "az identity show -g <rg> -n <name> --query id -o tsv"},
+	"azurerm_user_assigned_identity": {"Look the identity up in Azure (the ID comes back with a lower-case resourcegroups segment; xdoc fixes the case):", "az identity show -g <rg> -n <name> --query id -o tsv"},
 }
 
 // azureHint picks the lookup for an Azure kind: a per-kind command, else
@@ -360,3 +360,32 @@ func stepLabel(kind string, long bool) string {
 }
 
 const stepLegend = "Steps marked [you do] are advice: nothing runs them, and some need a value only you can find. Steps marked [xdoc does] are carried out by this command when you add --apply. Steps marked [you, then xdoc] need a value from you first (an ID); run the command shown once you have it."
+
+// normalizeAzureID fixes the case of the keyword segments (subscriptions,
+// resourceGroups, providers) at their standard positions. `az` returns
+// resourcegroups, which the provider's ID parser rejects. Names are never
+// touched. It returns the changes as "'old' to 'new'".
+func normalizeAzureID(id string) (string, []string) {
+	p := strings.Split(id, "/")
+	if len(p) < 4 || p[0] != "" || !strings.EqualFold(p[1], "subscriptions") {
+		return id, nil
+	}
+	var changes []string
+	fix := func(i int, want string) bool {
+		if i >= len(p) || !strings.EqualFold(p[i], want) {
+			return false
+		}
+		if p[i] != want {
+			changes = append(changes, fmt.Sprintf("'%s' to '%s'", p[i], want))
+			p[i] = want
+		}
+		return true
+	}
+	fix(1, "subscriptions")
+	if fix(3, "resourceGroups") {
+		fix(5, "providers")
+	} else {
+		fix(3, "providers")
+	}
+	return strings.Join(p, "/"), changes
+}

@@ -249,3 +249,25 @@ func TestCreateFailedNameTaken(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeAzureID(t *testing.T) {
+	const ok = "/subscriptions/0000/resourceGroups/rg-a/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-a"
+	cases := []struct{ name, in, want, notes string }{
+		{"already correct", ok, ok, ""},
+		{"lower case", "/subscriptions/0000/resourcegroups/rg-a/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-a", ok, "'resourcegroups' to 'resourceGroups'"},
+		{"upper case", "/SUBSCRIPTIONS/0000/RESOURCEGROUPS/rg-a/PROVIDERS/Microsoft.ManagedIdentity/userAssignedIdentities/id-a", ok, "'SUBSCRIPTIONS' to 'subscriptions', 'RESOURCEGROUPS' to 'resourceGroups', 'PROVIDERS' to 'providers'"},
+		{"name holds the keyword", "/subscriptions/0000/resourceGroups/resourcegroups/providers/Microsoft.Network/virtualNetworks/resourcegroups", "/subscriptions/0000/resourceGroups/resourcegroups/providers/Microsoft.Network/virtualNetworks/resourcegroups", ""},
+		{"name holds the keyword, lower segment", "/subscriptions/0000/resourcegroups/providers/providers/Microsoft.Network/virtualNetworks/providers", "/subscriptions/0000/resourceGroups/providers/providers/Microsoft.Network/virtualNetworks/providers", "'resourcegroups' to 'resourceGroups'"},
+		{"subscription scope", "/subscriptions/0000/PROVIDERS/Microsoft.Authorization/roleAssignments/x", "/subscriptions/0000/providers/Microsoft.Authorization/roleAssignments/x", "'PROVIDERS' to 'providers'"},
+		{"non-Azure", "arn:aws:ec2:eu-west-1:1:subnet/resourcegroups", "arn:aws:ec2:eu-west-1:1:subnet/resourcegroups", ""},
+		{"bare name", "my-resourcegroups", "my-resourcegroups", ""},
+		{"not subscriptions", "/other/0000/resourcegroups/rg", "/other/0000/resourcegroups/rg", ""},
+		{"empty", "", "", ""},
+	}
+	for _, c := range cases {
+		got, changes := normalizeAzureID(c.in)
+		if got != c.want || strings.Join(changes, ", ") != c.notes {
+			t.Errorf("%s: got %q %q, want %q %q", c.name, got, changes, c.want, c.notes)
+		}
+	}
+}

@@ -297,6 +297,8 @@ A few seconds later the provider had deleted the resource and removed its own fi
 
 `fix` never calls a cloud API. The `[you do]` steps are yours, and `[you, then xdoc]` is a step xdoc does once you give it a value: find the cloud resource, look up an ID. When a step needs an ID only you can find (a kind where the cloud assigns it), `fix` does nothing for it and prints the command to run once you have the ID: `kubectl xdoc fix <kind>/<name> --external-name '<the ID>' --apply`; it exits 1 so scripts notice.
 
+An Azure ID given to `--external-name` (one that starts with `/subscriptions/`) gets the case of its keyword segments fixed first. `az` returns `resourcegroups` in lower case, which the provider's ID parser rejects; `fix` changes `subscriptions`, `resourceGroups` and `providers` to the spelling the provider needs, only at their standard positions and never in a name, and prints `note: changed 'resourcegroups' to 'resourceGroups' in the ID`. Other IDs are used as given.
+
 ### Fixing many resources at once: plan files
 
 `scan` can write the stuck resources to a plan file, which you edit and then hand to `fix`:
