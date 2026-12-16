@@ -367,6 +367,10 @@ func clusterErr(err error, cluster clusterInfo) error {
 	if errors.As(err, &status) {
 		return err
 	}
+	// A failed discovery lists every API group; the first reason is enough.
+	if msg := err.Error(); len(msg) > 240 {
+		err = errors.New(msg[:240] + "… (cut; the same error repeats for the other API groups)")
+	}
 	return fmt.Errorf("cannot reach the cluster (%s): %w\nIs it running? Check `kubectl get nodes`, or pick another cluster with --context", cluster, err)
 }
 
