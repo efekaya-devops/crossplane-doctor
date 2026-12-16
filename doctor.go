@@ -19,7 +19,10 @@ const (
 	annPaused    = "crossplane.io/paused"
 )
 
-type problem struct{ Code, Detail string }
+type problem struct {
+	Code, Detail string
+	NameTaken    bool // create-failed because another owner holds the name
+}
 
 type condition struct {
 	Status, Reason, Message string
@@ -75,6 +78,28 @@ func condText(c condition) string {
 	return c.Reason + ": " + c.Message
 }
 
+// nameTakenPatterns match cloud errors that mean another owner holds a
+// globally unique name (lowercase). Retrying cannot fix these. Deliberately
+// not listed: Azure NameNotAvailable/AlreadyExists (can be your own resource)
+// and S3 BucketAlreadyOwnedByYou (yours).
+var nameTakenPatterns = []string{
+	"storageaccountalreadytaken", // Azure 409: name belongs to another subscription
+	"already taken",              // Azure storage account message text
+	"bucketalreadyexists",        // S3: bucket namespace is shared across accounts
+}
+
+func nameTaken(msgs ...string) bool {
+	for _, m := range msgs {
+		m = strings.ToLower(m)
+		for _, p := range nameTakenPatterns {
+			if strings.Contains(m, p) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // classify returns why a managed resource is stuck, or nothing when it looks fine.
 func classify(u *unstructured.Unstructured, now time.Time, olderThan time.Duration) []problem {
 	var out []problem
@@ -89,26 +114,30 @@ func classify(u *unstructured.Unstructured, now time.Time, olderThan time.Durati
 	// No age check: every failed retry rewrites the timestamp. A Ready resource
 	// keeps a stale annotation forever, so that is not a wedge.
 	if hasFailed && !succeededAfter(failed) && ready.Status != "True" {
-		out = append(out, problem{"create-failed", fmt.Sprintf(
-			"the last external create failed (%s) and none succeeded after it. If the error says the resource already exists, it was created but its external-name was never recorded.", ann[annFailed])})
+		detail := fmt.Sprintf("the last external create failed (%s) and none succeeded after it. If the error says the resource already exists, it was created but its external-name was never recorded.", ann[annFailed])
+		taken := nameTaken(synced.Message, ready.Message)
+		if taken {
+			detail = fmt.Sprintf("the last external create failed (%s) and none succeeded after it. The error says the name is already taken, so it is probably held by another owner or subscription. Removing the create lock will not make the create succeed: check with the lookup hint below whether the resource is yours, and rename the resource if it is not.", ann[annFailed])
+		}
+		out = append(out, problem{Code: "create-failed", Detail: detail, NameTaken: taken})
 	}
 	if hasPending && !succeededAfter(pending) && !(hasFailed && !failed.Before(pending)) && now.Sub(pending) > olderThan {
-		out = append(out, problem{"create-pending", fmt.Sprintf(
+		out = append(out, problem{Code: "create-pending", Detail: fmt.Sprintf(
 			"a create started at %s never recorded a result. Crossplane will not reconcile or delete this resource until the pending annotation is removed.", ann[annPending])})
 	}
 	if hasReady && ready.Status == "False" && now.Sub(ready.Since) > olderThan {
-		out = append(out, problem{"not-ready", fmt.Sprintf("Ready=False for %s: %s", age(now.Sub(ready.Since)), condText(ready))})
+		out = append(out, problem{Code: "not-ready", Detail: fmt.Sprintf("Ready=False for %s: %s", age(now.Sub(ready.Since)), condText(ready))})
 	}
 	if hasSynced && synced.Status == "False" && now.Sub(synced.Since) > olderThan {
-		out = append(out, problem{"not-synced", fmt.Sprintf("Synced=False for %s: %s", age(now.Sub(synced.Since)), condText(synced))})
+		out = append(out, problem{Code: "not-synced", Detail: fmt.Sprintf("Synced=False for %s: %s", age(now.Sub(synced.Since)), condText(synced))})
 	}
 	if !hasReady && !hasSynced && now.Sub(u.GetCreationTimestamp().Time) > olderThan {
-		out = append(out, problem{"no-status", fmt.Sprintf("no conditions after %s, so no provider has reconciled it", age(now.Sub(u.GetCreationTimestamp().Time)))})
+		out = append(out, problem{Code: "no-status", Detail: fmt.Sprintf("no conditions after %s, so no provider has reconciled it", age(now.Sub(u.GetCreationTimestamp().Time)))})
 	}
 	if dt := u.GetDeletionTimestamp(); dt != nil && now.Sub(dt.Time) > olderThan {
-		out = append(out, problem{"deleting", fmt.Sprintf("deletion requested %s ago, still held by finalizers %v", age(now.Sub(dt.Time)), u.GetFinalizers())})
+		out = append(out, problem{Code: "deleting", Detail: fmt.Sprintf("deletion requested %s ago, still held by finalizers %v", age(now.Sub(dt.Time)), u.GetFinalizers())})
 		if ann[annPaused] == "true" {
-			out = append(out, problem{"paused", "reconciliation is paused (crossplane.io/paused=true), so the provider will not delete it"})
+			out = append(out, problem{Code: "paused", Detail: "reconciliation is paused (crossplane.io/paused=true), so the provider will not delete it"})
 		}
 	}
 	return out
@@ -188,9 +217,16 @@ func shq(s string) string {
 func recoverySteps(probs []problem, target, extName string, rec *record, now time.Time) []step {
 	var steps []step
 	wedged := has(probs, "create-failed", "create-pending")
+	taken := false
+	for _, p := range probs {
+		taken = taken || p.NameTaken
+	}
 	if wedged {
-		steps = append(steps,
-			step{Kind: "check", Title: "Find the cloud resource in the provider's console or CLI. If it exists, external-name must be its name (or ID). If it does not exist, removing the lock lets the provider carry on: create it again, or finish a pending delete."},
+		first := step{Kind: "check", Title: "Find the cloud resource in the provider's console or CLI. If it exists, external-name must be its name (or ID). If it does not exist, removing the lock lets the provider carry on: create it again, or finish a pending delete."}
+		if taken {
+			first.Title = "The name is probably held by another owner or subscription. Use the lookup below to check whether the resource is yours. If it is not, rename the resource: removing the create lock only makes the provider retry and fail the same way."
+		}
+		steps = append(steps, first,
 			step{Kind: "check", More: true, Title: "If a composition or GitOps tool sets external-name on this object, make sure it sets the same value, or it will undo the next step."},
 		)
 		steps = append(steps, lookupHints(rec)...)
@@ -207,6 +243,9 @@ func recoverySteps(probs []problem, target, extName string, rec *record, now tim
 			Cmd: fmt.Sprintf("kubectl annotate %s %s %s- %s- %s=%s --overwrite",
 				target, shq(annExtName+"="+extName), annFailed, annPending, annNudge, stamp),
 			Patch: string(patch),
+		}
+		if taken {
+			annotate.Title = "Only if the resource is yours: point Crossplane at it, remove the create lock and trigger a reconcile."
 		}
 		if extName == "" {
 			annotate.Kind = "input"

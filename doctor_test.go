@@ -212,3 +212,40 @@ func TestAzureHint(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateFailedNameTaken(t *testing.T) {
+	cases := []struct {
+		name, msg string
+		taken     bool
+	}{
+		{"azure storage account", "create failed: 409 Conflict ... StorageAccountAlreadyTaken: The storage account named teststorage is already taken.", true},
+		{"s3 bucket taken", "BucketAlreadyExists: The requested bucket name is not available.", true},
+		{"s3 bucket yours", "BucketAlreadyOwnedByYou: Your previous request to create the named bucket succeeded and you already own it.", false},
+		{"unrelated", "403 Forbidden: client does not have authorization", false},
+	}
+	for _, c := range cases {
+		synced := cond("Synced", "False", time.Minute)
+		synced["message"] = c.msg
+		u := mr(map[string]string{annFailed: ts(time.Minute)}, cond("Ready", "False", time.Minute), synced)
+		probs := classify(u, now, 15*time.Minute)
+		var cf problem
+		for _, p := range probs {
+			if p.Code == "create-failed" {
+				cf = p
+			}
+		}
+		if cf.NameTaken != c.taken {
+			t.Errorf("%s: NameTaken = %v, want %v", c.name, cf.NameTaken, c.taken)
+		}
+		if got := strings.Contains(cf.Detail, "another owner or subscription"); got != c.taken {
+			t.Errorf("%s: cause text taken-style = %v, want %v: %s", c.name, got, c.taken, cf.Detail)
+		}
+		if !c.taken && !strings.Contains(cf.Detail, "If the error says the resource already exists") {
+			t.Errorf("%s: old cause text lost: %s", c.name, cf.Detail)
+		}
+		steps := recoverySteps(probs, "x/demo", "demo", nil, now)
+		if got := strings.Contains(steps[0].Title, "another owner"); got != c.taken {
+			t.Errorf("%s: first step taken-style = %v: %s", c.name, got, steps[0].Title)
+		}
+	}
+}

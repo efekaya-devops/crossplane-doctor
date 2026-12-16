@@ -849,6 +849,12 @@ func (f *fixer) fixOne(ctx context.Context, typeArg, name, ns, extName string, a
 	}
 
 	fmt.Println()
+	for _, p := range probs {
+		if p.NameTaken {
+			fmt.Println("warning: the name looks taken by another owner, so the retry will probably fail the same way.")
+			break
+		}
+	}
 	unwedged, patched := false, 0
 	for _, s := range steps {
 		if s.Patch == "" {
