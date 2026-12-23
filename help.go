@@ -29,6 +29,7 @@ Commands:
   scan      list stuck managed resources in the current cluster (read-only)
   fix       print, or with --apply perform, the steps to unstick one resource
   lint      check Compositions (files, or --cluster) for external-name problems
+  amnesia   predict which cloud resources come back if the cluster is lost
   explain   show how a kind's external-name works (offline)
   hashid    compute a cloud ID that Terraform derives by hashing (offline)
   version   print the version (also --version)
@@ -36,8 +37,8 @@ Commands:
 Run '{p} help <command>' for what a command does, its flags and examples.
 
 Permissions: scan, fix and lint --cluster read the cluster, and fix --apply
-changes it. That usually needs platform-admin rights. lint on files, explain
-and hashid work offline for anyone.
+changes it. That usually needs platform-admin rights. lint on files, amnesia,
+explain and hashid work offline for anyone.
 
 Exit codes: 0 nothing found, 1 findings, 2 error.
 `
@@ -276,6 +277,43 @@ left over; with --fix --apply 0 nothing left, 1 findings remain, 2 error.
 
 Exit codes: 0 no problems, 1 problems found, 2 error, a Composition that could
 not be rendered, or nothing could be checked (--allow-empty exits 0 for that).
+`,
+	"amnesia": `amnesia: which cloud resources come back if the cluster is lost?
+
+Usage: {p} amnesia [DIR] [--claims DIR] [--env FILE] [--exclude GLOB]
+                          [--list] [-o json]
+
+Renders every Composition as two lives of the same cluster: the files are equal,
+the UID is not. Each life starts empty and is rendered again with its own
+resources as live ones, until nothing new appears. What differs between the two
+did not come from Git, so a rebuilt cluster won't have it. It never contacts a
+cluster or a cloud.
+
+Needs: the crossplane CLI and a running Docker, like lint --render.
+
+Answers:
+  comes back       the rebuilt cluster finds the same cloud resource
+  another name     it creates a new resource next to the old one
+  ID lost          the cloud assigned the ID and Git doesn't have it
+  can get stuck    found again, but created before its external-name is known
+  changes          found again, but a setting (often a password) is overwritten
+  made up again    a Secret or other object with new content on every cluster
+  unknown          can't be told from the files; never counted as coming back
+
+Flags:
+  --claims DIR    use your real claims or composites (a state repo) instead of the
+                  examples, so the count is about what you actually run
+  --env FILE      an EnvironmentConfig file to use instead of the ones found
+  --exclude GLOB  leave out files or directories (repeatable)
+  --list          also list the resources that come back
+  -o json         the result as JSON (field paths only, never secret values)
+
+Examples:
+  {p} amnesia
+  {p} amnesia . --claims ../state-alpha
+  {p} amnesia --env overlays/prod/environmentconfig.yaml -o json
+
+Exit codes: 0 everything comes back, 1 something doesn't or is unknown, 2 error.
 `,
 	"explain": `explain: how does a kind's external-name work?
 

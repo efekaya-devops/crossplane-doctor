@@ -35,7 +35,7 @@ func TestUsageTipOnlyAsPlugin(t *testing.T) {
 }
 
 func TestEveryCommandHasHelpWithExample(t *testing.T) {
-	for _, cmd := range []string{"scan", "fix", "lint", "explain", "hashid"} {
+	for _, cmd := range []string{"scan", "fix", "lint", "amnesia", "explain", "hashid"} {
 		h, ok := helpFor(cmd)
 		if !ok {
 			t.Errorf("no help for %s", cmd)

@@ -32,8 +32,10 @@ func (d foundDoc) obj() *unstructured.Unstructured { return &unstructured.Unstru
 type renderJob struct {
 	Comp      foundDoc
 	Name      string
-	Example   *foundDoc // nil when none was found
-	Label     string    // example file, for the report
+	Example   *foundDoc  // nil when none was found
+	Claim     bool       // Example is a claim, so its composite gets a generated name
+	Label     string     // example file, for the report
+	Observed  []foundDoc // composed resources that already exist
 	Functions []foundDoc
 	Missing   []string // functions the Composition references but no Function document defines
 	Notes     []string
@@ -90,8 +92,9 @@ func pipelineFunctions(comp *unstructured.Unstructured) []string {
 // Compositions need rendering (they have steps lint cannot read) and what to
 // render each with. envFile, when set, replaces the discovered EnvironmentConfigs.
 func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) renderPlan {
-	var comps, funcs, envs, others []foundDoc
-	claims := map[string]string{} // "group/ClaimKind" -> composite kind, from XRDs
+	var comps, funcs, envs, others, examples []foundDoc
+	claims := map[string]string{}   // "group/ClaimKind" -> composite kind, from XRDs
+	defaults := map[string]string{} // "group/Kind" -> the Composition used when none is named
 	for _, file := range yamlFiles(dir, opts) {
 		for _, d := range readDocs(file) {
 			u := d.obj()
@@ -102,6 +105,11 @@ func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) re
 			case kind == "CompositeResourceDefinition" && strings.HasPrefix(api, "apiextensions.crossplane.io/"):
 				group, _, _ := unstructured.NestedString(u.Object, "spec", "group")
 				xr, _, _ := unstructured.NestedString(u.Object, "spec", "names", "kind")
+				for _, field := range []string{"enforcedCompositionRef", "defaultCompositionRef"} {
+					if n, _, _ := unstructured.NestedString(u.Object, "spec", field, "name"); n != "" && defaults[group+"/"+xr] == "" {
+						defaults[group+"/"+xr] = n
+					}
+				}
 				if ck, _, _ := unstructured.NestedString(u.Object, "spec", "claimNames", "kind"); ck != "" {
 					claims[group+"/"+ck] = xr
 				}
@@ -113,6 +121,15 @@ func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) re
 				others = append(others, d)
 			}
 		}
+	}
+
+	examples = others
+	if opts.Claims != "" {
+		examples = nil
+		for _, file := range yamlFiles(opts.Claims, opts) {
+			examples = append(examples, readDocs(file)...)
+		}
+		others = append(others, examples...)
 	}
 
 	var plan renderPlan
@@ -157,7 +174,7 @@ func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) re
 	for _, c := range comps {
 		u := c.obj()
 		skipped := skippedSteps(c, ex)
-		needs := false
+		needs := opts.RenderAll
 		for _, fn := range skipped {
 			if composes(fn) {
 				needs = true
@@ -179,7 +196,7 @@ func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) re
 		group := apiGroup(typeAPI)
 		labels := u.GetLabels()
 		paired := 0
-		for _, o := range others {
+		for _, o := range examples {
 			ou := o.obj()
 			if apiGroup(ou.GetAPIVersion()) != group {
 				continue
@@ -206,6 +223,10 @@ func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) re
 				if !ok {
 					continue
 				}
+			} else if d := defaults[group+"/"+typeKind]; opts.RenderAll && d != "" {
+				if d != u.GetName() {
+					continue
+				}
 			} else if serving[group+"/"+typeKind] > 1 {
 				note = o.File + " names no Composition (compositionRef or compositionSelector), so it is rendered with each one"
 			}
@@ -213,17 +234,22 @@ func planRenders(dir string, opts lintOptions, ex exceptions, envFile string) re
 			ex := o
 			job.Example = &ex
 			job.Label = o.File
+			job.Claim = ou.GetKind() != typeKind
 			if note != "" {
 				job.Notes = append(job.Notes, note)
 			}
 			plan.Jobs = append(plan.Jobs, job)
 			paired++
 		}
-		if paired == 0 {
+		if paired == 0 && !(opts.RenderAll && opts.Claims != "") {
 			plan.Jobs = append(plan.Jobs, base)
 		}
 	}
 	return plan
+}
+
+func sameObject(a, b *unstructured.Unstructured) bool {
+	return a.GetAPIVersion() == b.GetAPIVersion() && a.GetKind() == b.GetKind() && a.GetNamespace() == b.GetNamespace() && a.GetName() == b.GetName()
 }
 
 func writeDocs(path string, docs []foundDoc) error {
@@ -276,10 +302,23 @@ func renderOne(ctx context.Context, tmp string, plan renderPlan, job renderJob, 
 	}
 	args := []string{"render", xr, comp, fns}
 	if len(plan.Required) > 0 {
-		if err := writeDocs(env, plan.Required); err != nil {
+		// The example is in the tree too. In a render with a UID (amnesia) it has to
+		// go: the required copy would win, without the UID and the resources it owns.
+		required := plan.Required
+		if x := job.Example.obj(); x.GetUID() != "" {
+			required = slices.DeleteFunc(slices.Clone(required), func(d foundDoc) bool { return sameObject(d.obj(), x) })
+		}
+		if err := writeDocs(env, required); err != nil {
 			return nil, err
 		}
 		args = append(args, "-e", env)
+	}
+	if len(job.Observed) > 0 {
+		obs := filepath.Join(dir, "observed.yaml")
+		if err := writeDocs(obs, job.Observed); err != nil {
+			return nil, err
+		}
+		args = append(args, "-o", obs)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
@@ -316,33 +355,56 @@ func lintRender(dir string, opts lintOptions, ex exceptions, envFile string, pro
 	ignored := lintIgnored // planRenders walks the tree again; do not count its skips twice
 	plan := planRenders(dir, opts, ex, envFile)
 	lintIgnored = ignored
+	out := make([]renderOutcome, len(plan.Jobs))
+	err := renderJobs(plan, "--render", progress, func(i int, raw []byte, err error) {
+		job := plan.Jobs[i]
+		o := renderOutcome{Job: job, Err: err}
+		if err == nil {
+			// The label is the Composition's file, so findings group under it.
+			f, _, lerr := lintStream(job.Comp.File, bytes.NewReader(raw), ex)
+			if lerr != nil {
+				o.Err = lerr
+			}
+			for k := range f {
+				f[k].Comp = job.Name
+				f[k].Via = job.Label
+			}
+			o.Findings = f
+		}
+		out[i] = o
+	})
+	if err != nil {
+		return nil, plan, err
+	}
+	return out, plan, nil
+}
+
+// renderJobs renders every job of the plan, four at a time, and hands each
+// result to done, which runs in parallel for different jobs. A job without an
+// example gets errNoExample. what names the caller in error messages.
+func renderJobs(plan renderPlan, what string, progress io.Writer, done func(i int, raw []byte, err error)) error {
 	var todo []int
 	for i, j := range plan.Jobs {
 		if j.Example != nil {
 			todo = append(todo, i)
-		}
-	}
-	out := make([]renderOutcome, len(plan.Jobs))
-	for i, j := range plan.Jobs {
-		out[i].Job = j
-		if j.Example == nil {
-			out[i].Err = errNoExample
+		} else {
+			done(i, nil, errNoExample)
 		}
 	}
 	if len(todo) == 0 {
-		return out, plan, nil
+		return nil
 	}
 	if _, err := exec.LookPath("crossplane"); err != nil {
-		return nil, plan, errors.New("--render needs the crossplane CLI (https://docs.crossplane.io/latest/cli/) and a running Docker; neither crossplane was found on PATH")
+		return errors.New(what + " needs the crossplane CLI (https://docs.crossplane.io/latest/cli/) and a running Docker; neither crossplane was found on PATH")
 	}
 	tmp, err := os.MkdirTemp("", "xdoc-render")
 	if err != nil {
-		return nil, plan, err
+		return err
 	}
 	defer os.RemoveAll(tmp)
 	host := dockerHost()
 	if err := dockerCheck(host); err != nil {
-		return nil, plan, err
+		return err
 	}
 	fmt.Fprintf(progress, "rendering %d example(s), 4 at a time (needs Docker; the first run pulls the function images)\n", len(todo))
 	tty := false
@@ -367,21 +429,8 @@ func lintRender(dir string, opts lintOptions, ex exceptions, envFile string, pro
 				time.Sleep(time.Duration(1+try) * time.Second)
 				raw, err = renderOne(context.Background(), tmp, plan, job, host)
 			}
-			o := renderOutcome{Job: job, Err: err}
-			if err == nil {
-				// The label is the Composition's file, so findings group under it.
-				f, _, lerr := lintStream(job.Comp.File, bytes.NewReader(raw), ex)
-				if lerr != nil {
-					o.Err = lerr
-				}
-				for k := range f {
-					f[k].Comp = job.Name
-					f[k].Via = job.Label
-				}
-				o.Findings = f
-			}
+			done(i, raw, err)
 			mu.Lock()
-			out[i] = o
 			finished++
 			if tty {
 				fmt.Fprintf(progress, "\r  %d/%d rendered", finished, len(todo))
@@ -393,7 +442,7 @@ func lintRender(dir string, opts lintOptions, ex exceptions, envFile string, pro
 	if tty {
 		fmt.Fprintln(progress)
 	}
-	return out, plan, nil
+	return nil
 }
 
 var errNoExample = errors.New("no example found")
