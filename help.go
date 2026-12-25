@@ -308,8 +308,10 @@ Usage: {p} amnesia [DIR] [--claims DIR] [--env FILE] [--exclude GLOB]
 Renders every Composition as two lives of the same cluster: the files are equal,
 the UID is not. Each life starts empty and is rendered again with its own
 resources as live ones, until nothing new appears. What differs between the two
-did not come from Git, so a rebuilt cluster won't have it. It never contacts a
-cluster or a cloud.
+did not come from Git, so a rebuilt cluster won't have it. Resources that are
+composed only once another one reports a cloud-assigned value (a principal ID)
+are looked for in up to two more renders with made-up values. It never contacts
+a cluster or a cloud.
 
 Needs: the crossplane CLI and a running Docker, like lint --render.
 
@@ -317,6 +319,8 @@ Answers:
   comes back       the rebuilt cluster finds the same cloud resource
   another name     it creates a new resource next to the old one
   ID lost          the cloud assigned the ID and Git doesn't have it
+  maybe lost       same, for a resource that appears only with live values; a
+                   Composition may repair it itself, accept it with --write-baseline
   can get stuck    found again, but created before its external-name is known
   changes          found again, but a setting (often a password) is overwritten
   made up again    a Secret or other object with new content on every cluster

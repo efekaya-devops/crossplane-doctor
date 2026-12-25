@@ -159,7 +159,7 @@ crossplane-doctor amnesia                            # with the examples in the 
 crossplane-doctor amnesia . --claims ../state-alpha  # with the claims you really run
 ```
 
-It predicts, from the files alone, which cloud resources a rebuilt cluster finds again, which it creates a second time, and which passwords it makes up again. Needs the crossplane CLI and Docker. See [amnesia](REFERENCE.md#amnesia).
+It predicts, from the files alone, which cloud resources a rebuilt cluster finds again, which it creates a second time, and which passwords it makes up again, also for resources that appear only after the cloud reports a value. Needs the crossplane CLI and Docker. See [amnesia](REFERENCE.md#amnesia).
 
 ### Without admin rights
 

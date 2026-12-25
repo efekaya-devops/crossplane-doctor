@@ -393,6 +393,8 @@ The question: the cluster is gone and all you have is Git. Which cloud resources
 
 `lint` checks that a name is pinned. `amnesia` checks that the name is still the same on the next cluster. It renders every Composition as two lives of the same cluster, with equal files and a different UID. Each life starts empty and is rendered again with its own resources fed back as live ones, until nothing new appears. What differs between the lives did not come from Git.
 
+Some resources are composed only once another resource reports a value the cloud assigns, such as the principal ID of an identity, so the renders above never contain them. For Compositions that read such values, amnesia renders at most two more rounds with made-up values: every composed resource is live and has the `status.atProvider` fields the Composition reads, and the composite status has the fields it reads that no render wrote. Resources that only appear then are judged with the same rules and marked `onlyWithLiveValues` in JSON. Answers for the other resources do not change. A name built from a made-up value is `unknown`, never `returns`.
+
 | Answer | JSON `verdict` | Meaning |
 |---|---|---|
 | Comes back | `returns` | same identity in both lives |
@@ -400,6 +402,7 @@ The question: the cluster is gone and all you have is Git. Which cloud resources
 | Comes back, but changes | `changes` | found again, but a setting is not in Git, so the cluster tries to overwrite the live one |
 | Gets another name | `renamed` | a new resource next to the old one, also when a parent in its ID is renamed |
 | ID lost | `lost` | the cloud assigned the ID. Creating it again gives a duplicate or an "already exists" error; the dataset doesn't say which |
+| Appears only later, ID probably lost | `maybe-lost` | composed only once another resource reports a value, and the cloud assigns its ID. A Composition can repair this itself by taking the existing ID from the "already exists" error; the files don't show that. If yours does, accept the answer with `--write-baseline` |
 | Made up again | `regenerated` | not a cloud resource, but new content on every cluster, such as a random password in a Secret |
 | Unknown | `unknown` | can't be told from the files. Never counted as coming back |
 
@@ -409,7 +412,7 @@ What it does not know:
 
 - Whether a rebuild really works. It is a prediction from the files, not a restore test.
 - Data inside databases, disks and buckets, and cloud resources Crossplane doesn't manage.
-- Values only the cloud makes, such as a principal ID or a hostname. Live resources get a made-up ID and their own settings as status, so a resource that waits for another value is missing from the result.
+- Values only the cloud makes, such as a principal ID or a hostname. Live resources get a made-up ID, their own settings as status and a made-up value for each status field the Composition reads. A resource that needs a real value (a condition on it, a field the Composition reads in another way than the scan finds) or more than two extra rounds is missing from the result.
 - Parents chosen with a selector (`fooSelector`). Only `fooRef` and plain values are followed.
 - Resources inside a nested composite.
 

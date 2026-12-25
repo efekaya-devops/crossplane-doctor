@@ -34,6 +34,7 @@ const (
 	vLate        verdict = "late"        // same identity, but created before its name is known
 	vRenamed     verdict = "renamed"     // another identity: a second resource next to the old one
 	vLost        verdict = "lost"        // the ID exists only in the lost cluster and in the cloud
+	vMaybeLost   verdict = "maybe-lost"  // only composed once the cloud reports a value, and then its ID is assigned by the cloud
 	vUnknown     verdict = "unknown"     // cannot be told from the files
 	vRegenerated verdict = "regenerated" // not a cloud resource, but its content differs (a Secret)
 )
@@ -48,6 +49,9 @@ type fate struct {
 	Verdict      verdict  `json:"verdict"`
 	Why          string   `json:"why"`
 	Fields       []string `json:"fields,omitempty"` // paths only, never values
+	// OnlyWithLiveValues: not in the plain renders, composed only once other
+	// resources report values the cloud assigns (made up here).
+	OnlyWithLiveValues bool `json:"onlyWithLiveValues,omitempty"`
 }
 
 const (
@@ -143,12 +147,13 @@ func (l *life) same(prev *life) bool {
 // observed is what the cluster holds after this round: the resources, live,
 // with a cloud ID made from their own identity. The ID is equal in both lives
 // only when the identity is, so a lost parent also shows in its children.
-func (l *life) observed(uid string) []foundDoc {
+func (l *life) observed(uid string, rd *reads) []foundDoc {
 	var out []foundDoc
 	for _, u := range l.res {
 		o := u.DeepCopy()
 		if fp, ok, _ := unstructured.NestedMap(o.Object, "spec", "forProvider"); ok {
 			fp["id"] = fakeID(o, uid)
+			rd.fillAtProvider(fp)
 			_ = unstructured.SetNestedMap(o.Object, fp, "status", "atProvider")
 			_ = unstructured.SetNestedSlice(o.Object, []interface{}{
 				map[string]interface{}{"type": "Ready", "status": "True", "reason": "Available", "lastTransitionTime": "2024-01-01T00:00:00Z"},
@@ -156,6 +161,103 @@ func (l *life) observed(uid string) []foundDoc {
 			}, "status", "conditions")
 		}
 		out = append(out, foundDoc{Doc: o.Object})
+	}
+	return out
+}
+
+// simValue stands in for a value only the cloud knows (a principal ID, a
+// hostname). It never counts as a pinned name: see judgeUnseen.
+const simValue = "5ca1ab1e-0000-4000-8000-00000000d0c5"
+
+// reads is what a Composition takes from live state: fields of its composed
+// resources' status.atProvider, and fields of the composite's own status.
+type reads struct {
+	atProvider [][]string
+	status     []string
+}
+
+var (
+	readAtProvider = []*regexp.Regexp{regexp.MustCompile(`status\.atProvider\.([A-Za-z0-9_.]+)`), regexp.MustCompile(`"atProvider"((?: "[A-Za-z0-9_]+")+)`)}
+	readStatus     = []*regexp.Regexp{regexp.MustCompile(`"status" "([A-Za-z0-9_]+)"`), regexp.MustCompile(`\.status\.([A-Za-z0-9_]+)`)}
+)
+
+// readsOf scans the strings of a Composition (templates included) for those
+// reads. It returns nil when there are none, so such a Composition is not
+// rendered a third time.
+func readsOf(doc interface{}) *reads {
+	rd := &reads{}
+	var walk func(v interface{})
+	walk = func(v interface{}) {
+		switch t := v.(type) {
+		case string:
+			for i, re := range readAtProvider {
+				for _, m := range re.FindAllStringSubmatch(t, -1) {
+					if i == 1 {
+						m[1] = strings.ReplaceAll(strings.ReplaceAll(strings.TrimSpace(m[1]), `" "`, "."), `"`, "")
+					}
+					rd.atProvider = append(rd.atProvider, strings.Split(m[1], "."))
+				}
+			}
+			for _, re := range readStatus {
+				for _, m := range re.FindAllStringSubmatch(t, -1) {
+					if m[1] != "atProvider" && m[1] != "conditions" && !slices.Contains(rd.status, m[1]) {
+						rd.status = append(rd.status, m[1])
+					}
+				}
+			}
+		case map[string]interface{}:
+			for _, c := range t {
+				walk(c)
+			}
+		case []interface{}:
+			for _, c := range t {
+				walk(c)
+			}
+		}
+	}
+	walk(doc)
+	if len(rd.atProvider) == 0 && len(rd.status) == 0 {
+		return nil
+	}
+	return rd
+}
+
+// fillAtProvider adds a made-up value for every status.atProvider field the
+// Composition reads and the observed resource does not have.
+func (rd *reads) fillAtProvider(at map[string]interface{}) {
+	if rd == nil {
+		return
+	}
+	for _, path := range rd.atProvider {
+		m := at
+		for i, k := range path {
+			if i == len(path)-1 {
+				if _, ok := m[k]; !ok {
+					m[k] = simValue
+				}
+			} else if c, ok := m[k].(map[string]interface{}); ok {
+				m = c
+			} else if _, ok := m[k]; !ok {
+				c = map[string]interface{}{}
+				m[k], m = c, c
+			} else {
+				break
+			}
+		}
+	}
+}
+
+// fillStatus is the composite status a render wrote, plus a made-up value for
+// each field the Composition reads and no render wrote.
+func (rd *reads) fillStatus(written interface{}) map[string]interface{} {
+	out := map[string]interface{}{}
+	if w, ok := written.(map[string]interface{}); ok {
+		out = runtime.DeepCopyJSON(w)
+	}
+	for _, k := range rd.status {
+		if _, ok := out[k]; !ok {
+			out[k] = simValue
+		}
 	}
 	return out
 }
@@ -464,57 +566,103 @@ func runAmnesia(dir, envFile string, opts lintOptions, progress io.Writer) (amne
 	lives := make([]*life, len(plan.Jobs))
 	errs := make([]error, len(plan.Jobs))
 	rep := amnesiaReport{Resources: []fate{}, NotChecked: []string{}, notCheckedOf: map[string]notChecked{}}
+	// iterate renders the jobs in pending in parallel, feeds each result back
+	// as observed state and stops when nothing changes or after max rounds. It
+	// returns the jobs still changing. state holds each job's latest render;
+	// rd (optional) adds made-up cloud values.
+	iterate := func(pending []int, max int, state []*life, errs []error, rd []*reads) ([]int, error) {
+		for round := 0; round < max && len(pending) > 0; round++ {
+			sub := renderPlan{Required: plan.Required}
+			for _, i := range pending {
+				sub.Jobs = append(sub.Jobs, plan.Jobs[i])
+			}
+			again := make([]bool, len(pending))
+			// Every callback touches only its own index.
+			err := renderJobs(sub, "amnesia", progress, func(k int, raw []byte, err error) {
+				i := pending[k]
+				var l *life
+				if err == nil {
+					l, err = parseLife(raw)
+				}
+				if err == nil {
+					err = l.checkUID(lifeUIDs[i%2])
+				}
+				if err != nil {
+					errs[i] = err
+					return
+				}
+				prev := state[i]
+				state[i] = l.after(prev)
+				if l.same(prev) {
+					return
+				}
+				again[k] = true
+				j := &plan.Jobs[i]
+				if rd[i] != nil {
+					j.Example.Doc["status"] = rd[i].fillStatus(l.status)
+				} else if l.status != nil {
+					j.Example.Doc["status"] = l.status
+				}
+				j.Observed = l.observed(lifeUIDs[i%2], rd[i])
+			})
+			if err != nil {
+				return nil, err
+			}
+			var next []int
+			for k, i := range pending {
+				if again[k] {
+					next = append(next, i)
+				}
+			}
+			pending = next
+		}
+		return pending, nil
+	}
 	pending := make([]int, len(plan.Jobs))
 	for i := range pending {
 		pending[i] = i
 	}
 	const maxRounds = 10
-	for round := 0; round < maxRounds && len(pending) > 0; round++ {
-		sub := renderPlan{Required: plan.Required}
-		for _, i := range pending {
-			sub.Jobs = append(sub.Jobs, plan.Jobs[i])
-		}
-		again := make([]bool, len(pending))
-		// Every callback touches only its own index.
-		err := renderJobs(sub, "amnesia", progress, func(k int, raw []byte, err error) {
-			i := pending[k]
-			var l *life
-			if err == nil {
-				l, err = parseLife(raw)
-			}
-			if err == nil {
-				err = l.checkUID(lifeUIDs[i%2])
-			}
-			if err != nil {
-				errs[i] = err
-				return
-			}
-			prev := lives[i]
-			lives[i] = l.after(prev)
-			if l.same(prev) {
-				return
-			}
-			again[k] = true
-			j := &plan.Jobs[i]
-			if l.status != nil {
-				j.Example.Doc["status"] = l.status
-			}
-			j.Observed = l.observed(lifeUIDs[i%2])
-		})
-		if err != nil {
-			return rep, err
-		}
-		var next []int
-		for k, i := range pending {
-			if again[k] {
-				next = append(next, i)
-			}
-		}
-		pending = next
+	pending, err := iterate(pending, maxRounds, lives, errs, make([]*reads, len(plan.Jobs)))
+	if err != nil {
+		return rep, err
 	}
-
 	for _, i := range pending {
 		errs[i] = fmt.Errorf("it still changes after %d rounds, so its end state is not known", maxRounds)
+	}
+
+	// Some resources are composed only once another one reports a value the
+	// cloud assigns. Render once more with made-up values, in the Compositions
+	// that read such values, and judge what is new. When that fails the plain
+	// answer stands, with a note.
+	ext, rd := slices.Clone(lives), make([]*reads, len(plan.Jobs))
+	var more []int
+	for i, j := range plan.Jobs {
+		if j.Example == nil || lives[i] == nil || errs[i] != nil || errs[i^1] != nil {
+			continue
+		}
+		if rd[i] = readsOf(j.Comp.Doc); rd[i] != nil {
+			plan.Jobs[i].Example.Doc["status"] = rd[i].fillStatus(lives[i].status)
+			plan.Jobs[i].Observed = lives[i].observed(lifeUIDs[i%2], rd[i])
+			more = append(more, i)
+		}
+	}
+	const maxExtraRounds = 2
+	errs2 := make([]error, len(plan.Jobs))
+	if _, err := iterate(more, maxExtraRounds, ext, errs2, rd); err != nil {
+		return rep, err
+	}
+	var skipped []string
+	for _, i := range more {
+		if errs2[i] != nil || errs2[i^1] != nil {
+			ext[i], ext[i^1] = lives[i], lives[i^1]
+			if n := plan.Jobs[i].Name; !slices.Contains(skipped, n) {
+				skipped = append(skipped, n)
+			}
+		}
+	}
+	if len(skipped) > 0 {
+		fmt.Fprintln(progress, "note: the render with made-up live values failed for "+strings.Join(skipped, ", ")+", so resources that appear only later are not listed for it")
 	}
 
 	// An example that names no Composition is tried with each one; failing on
@@ -551,9 +699,51 @@ func runAmnesia(dir, envFile string, opts lintOptions, progress io.Writer) (amne
 				rep.Returns++
 			}
 		}
+		for _, f := range judgeUnseen(lives[2*i], lives[2*i+1], ext[2*i], ext[2*i+1], xrGroups) {
+			f.Composition, f.Example = j.Name, j.Label
+			rep.Resources = append(rep.Resources, f)
+			if f.Verdict != vRegenerated {
+				rep.Total++
+			}
+			if f.Verdict == vReturns {
+				rep.Returns++
+			}
+		}
 	}
 	slices.Sort(rep.NotChecked)
 	return rep, nil
+}
+
+// judgeUnseen judges the resources the made-up values brought out: not in
+// either plain render, so the answers for those do not change. A name built
+// from a made-up value can say nothing, and the cloud-assigned ID of a
+// resource that is only composed later is "maybe": a Composition can repair it
+// by taking the existing ID from the "already exists" error, which files do
+// not show.
+func judgeUnseen(plainA, plainB, extA, extB *life, xrGroups map[string]bool) []fate {
+	if extA == plainA && extB == plainB {
+		return nil
+	}
+	var out []fate
+	for _, f := range judgeLives(extA, extB, xrGroups) {
+		if plainA.res[f.Resource] != nil || plainB.res[f.Resource] != nil {
+			continue
+		}
+		f.OnlyWithLiveValues = true
+		u := extA.res[f.Resource]
+		switch {
+		case u != nil && (strings.Contains(u.GetName(), simValue) || strings.Contains(u.GetAnnotations()[externalNameKey], simValue)):
+			f.Verdict, f.ExternalName, f.Fields = vUnknown, "", nil
+			f.Why = "it is composed only once another resource reports a value the cloud assigns, and its name is built from that value, so it cannot be told from the files"
+		case f.Verdict == vLost:
+			f.Verdict = vMaybeLost
+			f.Why = "it is composed only once another resource reports a value the cloud assigns, and the cloud assigns its ID, so a new cluster can get \"already exists\". A Composition can repair that by taking the existing ID from the error, which the files do not show; record it with --write-baseline if yours does"
+		case f.Verdict != vReturns && f.Verdict != vUnknown:
+			f.Why = "composed only once another resource reports a value the cloud assigns: " + f.Why
+		}
+		out = append(out, f)
+	}
+	return out
 }
 
 func exampleID(j renderJob) string {
@@ -571,6 +761,7 @@ func printAmnesia(w io.Writer, st style, rep amnesiaReport, list bool) {
 	}{
 		{vRenamed, "Gets another name: a new resource next to the old one", st.red},
 		{vLost, "ID lost: record it, or look it up in the cloud", st.red},
+		{vMaybeLost, "Appears only later, ID probably lost", st.red},
 		{vLate, "Comes back, but can get stuck first", st.yellow},
 		{vChanges, "Comes back, but changes", st.yellow},
 		{vRegenerated, "Made up again (not a cloud resource)", st.yellow},
@@ -603,7 +794,7 @@ func printAmnesia(w io.Writer, st style, rep amnesiaReport, list bool) {
 			fmt.Fprintln(w, wrap(n, "  ", "    ", width))
 		}
 	}
-	fmt.Fprintln(w, "\n"+wrap("This is a prediction from the files. The data inside the resources is not in it, and a resource that waits for a value only the cloud knows (such as a principal ID) can be missing.", "", "", width))
+	fmt.Fprintln(w, "\n"+wrap("This is a prediction from the files. The data inside the resources is not in it, and a resource that is composed only under a condition the simulated live values do not meet is not in it.", "", "", width))
 }
 
 func cmdAmnesia(args []string) int {
