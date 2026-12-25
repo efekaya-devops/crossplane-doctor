@@ -81,6 +81,7 @@ xdoc scan
 |---|---|
 | Check my Compositions | `crossplane-doctor lint` |
 | ...including the templated ones | `crossplane-doctor lint --render` |
+| Find two claims that get the same object name | `crossplane-doctor lint --clashes` |
 | See the fix for unpinned names | `crossplane-doctor lint --diff` |
 | Write that fix to the files | `crossplane-doctor lint --fix --apply` |
 | Find what is stuck | `crossplane-doctor scan` |

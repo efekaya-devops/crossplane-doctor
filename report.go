@@ -99,6 +99,10 @@ var ruleHelp = map[string][2]string{
 		"the cloud assigns this kind's ID, so a pinned value is never the real one",
 		"remove the pin.",
 	},
+	"name-clash": {
+		"two composites of different kinds get the same composed object name or external-name when their claims share a name",
+		"make the name depend on the composite kind, or record the sharing in a baseline (xdoc:ignore comments do not reach rendered findings).",
+	},
 	"id-format": {
 		"the pin does not have the format this kind's external-name takes",
 		"pin the bare value, or where the full Azure ID is needed build it with CombineFromComposite:",
