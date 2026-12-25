@@ -137,7 +137,7 @@ func TestAmnesiaLateName(t *testing.T) {
 
 func TestAmnesiaObservedIDFollowsIdentity(t *testing.T) {
 	id := func(n int, docs string) string {
-		o := lifeOf(t, n, docs).observed(lifeUIDs[n])[0].Doc
+		o := lifeOf(t, n, docs).observed(lifeUIDs[n], nil)[0].Doc
 		return o["status"].(map[string]interface{})["atProvider"].(map[string]interface{})["id"].(string)
 	}
 	pinned := composedYAML("r", netAPI, "Subnet", "x-UID", "snet", "spec: {forProvider: {}}")
@@ -204,5 +204,74 @@ func TestPlanRendersForAmnesia(t *testing.T) {
 	}
 	if got := fmt.Sprint(names(lintOptions{RenderAll: true, Claims: claims})); got != "[b=real]" {
 		t.Errorf("--claims should replace the examples, got %v", got)
+	}
+}
+
+func TestReadsOf(t *testing.T) {
+	doc := map[string]interface{}{"spec": []interface{}{
+		"fromFieldPath: status.atProvider.identity.principalId",
+		`{{- $i := dig "resource" "status" "atProvider" "vaultUri" "" $kv }}`,
+		`{{- $p := dig "status" "webAppPrincipalId" "" $xr }}{{ $xr.status.vmId }}{{ dig "status" "conditions" "" $xr }}`,
+		"toFieldPath: status.written",
+	}}
+	rd := readsOf(doc)
+	if got := fmt.Sprint(rd.atProvider); got != "[[identity principalId] [vaultUri]]" {
+		t.Errorf("atProvider reads: %s", got)
+	}
+	if got := fmt.Sprint(rd.status); got != "[webAppPrincipalId vmId]" {
+		t.Errorf("status reads: %s (conditions and atProvider are not composite fields, a write is not a read)", got)
+	}
+	if readsOf(map[string]interface{}{"a": "status.written", "b": "nothing"}) != nil {
+		t.Error("a Composition that reads no live value is not rendered again")
+	}
+}
+
+func TestSimulatedValues(t *testing.T) {
+	rd := &reads{atProvider: [][]string{{"identity", "principalId"}, {"fqdn"}}, status: []string{"principalId", "kept"}}
+	at := map[string]interface{}{"fqdn": "real", "identity": map[string]interface{}{"type": "SystemAssigned"}}
+	rd.fillAtProvider(at)
+	if at["fqdn"] != "real" || at["identity"].(map[string]interface{})["principalId"] != simValue || at["identity"].(map[string]interface{})["type"] != "SystemAssigned" {
+		t.Errorf("atProvider: %v", at)
+	}
+	st := rd.fillStatus(map[string]interface{}{"kept": "written"})
+	if st["kept"] != "written" || st["principalId"] != simValue {
+		t.Errorf("status: %v", st)
+	}
+	o := lifeOf(t, 0, composedYAML("r", netAPI, "Subnet", "x", "snet", "spec: {forProvider: {}}")).observed(lifeUIDs[0], rd)[0].Doc
+	if got := o["status"].(map[string]interface{})["atProvider"].(map[string]interface{})["fqdn"]; got != simValue {
+		t.Errorf("observed resource lacks the made-up value: %v", got)
+	}
+}
+
+func TestAmnesiaUnseen(t *testing.T) {
+	loc := "spec: {forProvider: {}}"
+	plain := composedYAML("rg", rgAPI, "ResourceGroup", "rg-demo", "", "spec: {forProvider: {location: westeurope}}")
+	unseen := func(extra string) map[string]fate {
+		out := map[string]fate{}
+		fs := judgeUnseen(lifeOf(t, 0, plain), lifeOf(t, 1, plain), lifeOf(t, 0, plain+extra), lifeOf(t, 1, plain+extra), map[string]bool{"ex.org": true})
+		for _, f := range fs {
+			out[f.Resource] = f
+		}
+		return out
+	}
+	assoc := composedYAML("assoc", netAPI, "SubnetNetworkSecurityGroupAssociation", "x", "", loc)
+	if f := unseen(assoc)["assoc"]; f.Verdict != vMaybeLost || !f.OnlyWithLiveValues || !strings.Contains(f.Why, "already exists") {
+		t.Errorf("cloud-assigned ID that appears later: %+v", f)
+	}
+	if _, ok := unseen(assoc)["rg"]; ok {
+		t.Error("a resource of the plain render must not be judged again")
+	}
+	if f := unseen(composedYAML("a", netAPI, "SubnetNetworkSecurityGroupAssociation", "x", "/subscriptions/0/a", loc))["a"]; f.Verdict != vReturns {
+		t.Errorf("pinned in Git: %+v", f)
+	}
+	if f := unseen(composedYAML("a", netAPI, "SubnetNetworkSecurityGroupAssociation", "x", "/subscriptions/0/"+simValue, loc))["a"]; f.Verdict != vUnknown {
+		t.Errorf("a name from a made-up value must never come back: %+v", f)
+	}
+	if f := unseen(composedYAML("a", rgAPI, "ResourceGroup", "rg-"+simValue, "", loc))["a"]; f.Verdict != vUnknown {
+		t.Errorf("a Kubernetes name from a made-up value: %+v", f)
+	}
+	same := lifeOf(t, 0, plain)
+	if judgeUnseen(same, same, same, same, nil) != nil {
+		t.Error("nothing rendered again, nothing new")
 	}
 }
