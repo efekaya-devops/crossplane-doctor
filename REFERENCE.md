@@ -360,6 +360,38 @@ Pin it in the composition from the same field that sets the name.
 
 A bare `Kind` can exist in more than one provider (try `explain Cluster`); then it lists the matches as `group/Kind (terraformType)` and exits 1.
 
+### amnesia
+
+```sh
+crossplane-doctor amnesia [DIR] [--claims DIR] [--env FILE] [--exclude GLOB] [--list] [-o json]
+```
+
+The question: the cluster is gone and all you have is Git. Which cloud resources does a new cluster find again?
+
+`lint` checks that a name is pinned. `amnesia` checks that the name is still the same on the next cluster. It renders every Composition as two lives of the same cluster, with equal files and a different UID. Each life starts empty and is rendered again with its own resources fed back as live ones, until nothing new appears. What differs between the lives did not come from Git.
+
+| Answer | JSON `verdict` | Meaning |
+|---|---|---|
+| Comes back | `returns` | same identity in both lives |
+| Comes back, but can get stuck first | `late` | created before its external-name is known, because that needs another live resource |
+| Comes back, but changes | `changes` | found again, but a setting is not in Git, so the cluster tries to overwrite the live one |
+| Gets another name | `renamed` | a new resource next to the old one, also when a parent in its ID is renamed |
+| ID lost | `lost` | the cloud assigned the ID. Creating it again gives a duplicate or an "already exists" error; the dataset doesn't say which |
+| Made up again | `regenerated` | not a cloud resource, but new content on every cluster, such as a random password in a Secret |
+| Unknown | `unknown` | can't be told from the files. Never counted as coming back |
+
+Secret values are never printed, only the path of the field.
+
+What it does not know:
+
+- Whether a rebuild really works. It is a prediction from the files, not a restore test.
+- Data inside databases, disks and buckets, and cloud resources Crossplane doesn't manage.
+- Values only the cloud makes, such as a principal ID or a hostname. Live resources get a made-up ID and their own settings as status, so a resource that waits for another value is missing from the result.
+- Parents chosen with a selector (`fooSelector`). Only `fooRef` and plain values are followed.
+- Resources inside a nested composite.
+
+Exit codes: 0 everything comes back, 1 something doesn't, is unknown or could not be rendered, 2 error.
+
 ### hashid nacl-rule
 
 ```sh

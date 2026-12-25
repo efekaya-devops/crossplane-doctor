@@ -101,6 +101,8 @@ var linted int
 type lintOptions struct {
 	Exclude     []string // globs, matched against the path under the directory and each of its parts
 	NoGitignore bool     // also check files that .gitignore lists
+	RenderAll   bool     // planRenders: also the Compositions lint can read statically
+	Claims      string   // planRenders: take the examples from this directory only
 }
 
 // lintIgnored counts the files left out by .gitignore or --exclude.

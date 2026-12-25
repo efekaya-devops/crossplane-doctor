@@ -65,6 +65,8 @@ func main() {
 		code = cmdScan(args)
 	case "fix":
 		code = cmdFix(args)
+	case "amnesia":
+		code = cmdAmnesia(args)
 	case "explain":
 		code = cmdExplain(args)
 	case "hashid":

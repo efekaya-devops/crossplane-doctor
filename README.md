@@ -84,6 +84,7 @@ xdoc scan
 | See the fix for unpinned names | `crossplane-doctor lint --diff` |
 | Write that fix to the files | `crossplane-doctor lint --fix --apply` |
 | Find what is stuck | `crossplane-doctor scan` |
+| Know what comes back if the cluster is lost | `crossplane-doctor amnesia` |
 | Know if a kind can be pinned | `crossplane-doctor explain <Kind>` |
 | Preview the unsticking of one resource | `crossplane-doctor fix <kind>/<name>` |
 | Unstick it | `crossplane-doctor fix <kind>/<name> --apply` |
@@ -149,6 +150,15 @@ crossplane-doctor fix --file plan.yaml --apply
 ### 5. Make it permanent
 
 Run step 1 on the Composition that built the resource, and merge the change. The pin writes the same name the provider used, so Git and the cluster agree and it can't wedge this way again. Kinds whose ID the cloud assigns can't be pinned: for those, step 3 is the only fix.
+
+### 6. Before you need it: what comes back if the cluster is gone?
+
+```sh
+crossplane-doctor amnesia                            # with the examples in the repo
+crossplane-doctor amnesia . --claims ../state-alpha  # with the claims you really run
+```
+
+It predicts, from the files alone, which cloud resources a rebuilt cluster finds again, which it creates a second time, and which passwords it makes up again. Needs the crossplane CLI and Docker. See [amnesia](REFERENCE.md#amnesia).
 
 ### Without admin rights
 
