@@ -177,6 +177,7 @@ Exit codes: 0 done or nothing to do, 1 (with --file) some entries still need an 
 
 Usage: {p} lint [--exceptions FILE] [<dir|file|->]
        {p} lint --render [--list] [--env FILE] [<dir>]
+       {p} lint --clashes [--env FILE] [<dir>]
        {p} lint --diff [<dir|file|->]
        {p} lint --fix --apply [<dir|file|->]
        {p} lint --cluster [--context NAME]
@@ -225,6 +226,8 @@ Flags:
                        and similar) with crossplane render, and lint the result. Needs the
                        crossplane CLI and Docker
   --env FILE           with --render: an EnvironmentConfig file to use instead of the ones found
+  --clashes            implies --render. Finds composed resources that two composite kinds
+                       name the same (rule name-clash); see below. Needs the crossplane CLI and Docker
   --cluster            check the installed Compositions instead of files
   --context NAME       with --cluster: kubeconfig context (default: the current one)
   --exceptions FILE    override the identity dataset for the kinds in FILE, for
@@ -264,6 +267,24 @@ Examples:
   # in CI: a non-zero exit code fails the job
   {p} lint compositions/ || exit 1
 
+--clashes details: two claims of different kinds can have the same name in one
+namespace. If two Compositions derive the same object name for the same kind,
+Crossplane refuses the second claim, because the object already belongs to the
+first. If the names differ but the external-name is equal, it is worse: two
+objects manage one cloud resource, and deleting one claim deletes it for both.
+It renders every Composition again with one shared composite name and namespace
+and compares what the Compositions of different composite kinds compose: group,
+kind and object name, and for managed resources group, kind and external-name.
+You get one finding per Composition and resource, naming the others. Limits:
+  - a claim whose names come from a spec field, not from the composite's name,
+    does not match
+  - only the first render is seen; a resource that waits for the status of
+    another one is missing
+  - resources with generateName are skipped
+  - a render that fails under the shared name is a note ("not checked"), not a finding
+  - sharing on purpose can be recorded with --baseline. xdoc:ignore comments do not
+    reach rendered findings
+
 --diff and --fix details: for a resource with exactly one patch that writes metadata.name it
 inserts a copy of that patch right after it, writing to the external-name
 annotation. With no name patch but a literal base metadata.name it adds the
@@ -281,7 +302,8 @@ not be rendered, or nothing could be checked (--allow-empty exits 0 for that).
 	"amnesia": `amnesia: which cloud resources come back if the cluster is lost?
 
 Usage: {p} amnesia [DIR] [--claims DIR] [--env FILE] [--exclude GLOB]
-                          [--list] [-o json]
+                          [--list] [-o json|github]
+                          [--baseline FILE | --write-baseline FILE]
 
 Renders every Composition as two lives of the same cluster: the files are equal,
 the UID is not. Each life starts empty and is rendered again with its own
@@ -307,11 +329,21 @@ Flags:
   --exclude GLOB  leave out files or directories (repeatable)
   --list          also list the resources that come back
   -o json         the result as JSON (field paths only, never secret values)
+  -o github       one annotation per answer that is not "comes back"
+  --write-baseline FILE  record every answer that is not "comes back" and exit 0
+  --baseline FILE ignore the answers recorded in FILE; only new ones fail. An answer is
+                  Composition + resource + kind + verdict, so a resource that gets worse
+                  is new, and so is a Composition that can no longer be rendered. A
+                  recorded answer that is gone is mentioned, and the exit stays 0
 
 Examples:
   {p} amnesia
   {p} amnesia . --claims ../state-alpha
   {p} amnesia --env overlays/prod/environmentconfig.yaml -o json
+
+  # in CI: only answers that are new fail the build
+  {p} amnesia --write-baseline amnesia-baseline.json      # once, commit the file
+  {p} amnesia --baseline amnesia-baseline.json
 
 Exit codes: 0 everything comes back, 1 something doesn't or is unknown, 2 error.
 `,

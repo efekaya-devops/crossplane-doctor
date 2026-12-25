@@ -89,6 +89,7 @@ Exit codes for all commands: 0 nothing found, 1 findings (and an ambiguous `expl
 
 ```sh
 crossplane-doctor lint [--exclude GLOB] [--no-gitignore] [--render [--env FILE]] [<dir|file|->]
+crossplane-doctor lint --clashes [--env FILE] [<dir>]
 crossplane-doctor lint --cluster [--context NAME]
 ```
 
@@ -138,6 +139,28 @@ patches:
         fmt: "/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Web/sites/%s"
     toFieldPath: metadata.annotations[crossplane.io/external-name]
 ```
+
+### Name clashes: `--clashes`
+
+Two claims of different kinds can have the same name in one namespace. If two Compositions derive the same object name for the same composed kind, Crossplane refuses the second claim, because the object already belongs to the first. If the object names differ but the external-name is equal, it is worse: two objects manage one cloud resource, and deleting one claim deletes it for both.
+
+`--clashes` implies `--render`. It renders every Composition again with one shared composite name (`xdocclash`) and one shared namespace (the one most examples already use, so that lookups in it still work). Then it compares what Compositions of different composite kinds compose:
+
+- group, kind and object name, for all composed objects;
+- group, kind and external-name, for managed resources.
+
+Two Compositions of the same composite kind cannot clash, so they are not compared. You get one finding per Composition and resource (rule `name-clash`), naming the others.
+
+Limits:
+
+- A claim whose names come from a spec field, not from the composite's name, does not match.
+- It sees only the first render. A resource that waits for the status of another one is missing.
+- Resources with `generateName` are skipped.
+- A render that fails under the shared name is not a finding. It is listed in the notes as not checked.
+- Plain external-names such as `snet` can match across unrelated parents. Check the finding before you rename.
+- If the sharing is on purpose, record it with `--write-baseline` and `--baseline`. A `# xdoc:ignore name-clash` comment does not reach rendered findings, because they have no place in the file.
+
+Without `--clashes`, `lint` behaves as before.
 
 ### Fixing what lint finds: `--diff` and `--fix --apply`
 
@@ -363,7 +386,7 @@ A bare `Kind` can exist in more than one provider (try `explain Cluster`); then 
 ### amnesia
 
 ```sh
-crossplane-doctor amnesia [DIR] [--claims DIR] [--env FILE] [--exclude GLOB] [--list] [-o json]
+crossplane-doctor amnesia [DIR] [--claims DIR] [--env FILE] [--exclude GLOB] [--list] [-o json|github] [--baseline FILE | --write-baseline FILE]
 ```
 
 The question: the cluster is gone and all you have is Git. Which cloud resources does a new cluster find again?
@@ -391,6 +414,8 @@ What it does not know:
 - Resources inside a nested composite.
 
 Exit codes: 0 everything comes back, 1 something doesn't, is unknown or could not be rendered, 2 error.
+
+For CI, `--write-baseline FILE` records every answer that is not "comes back" and exits 0. Later, `--baseline FILE` fails (exit 1) only on answers that are not recorded. An answer is Composition, composed resource name, kind and verdict. It does not use line numbers, the path of the example or anything that differs per run. A resource that gets worse or changes verdict is new, and so is a Composition that can no longer be rendered. When a recorded answer is gone, one line says so and the baseline can be shortened; the exit stays 0. `-o github` prints one annotation per answer that is not "comes back".
 
 ### hashid nacl-rule
 

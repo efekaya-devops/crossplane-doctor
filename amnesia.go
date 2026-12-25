@@ -434,7 +434,11 @@ type amnesiaReport struct {
 	Returns    int      `json:"returns"`
 	Resources  []fate   `json:"resources"`
 	NotChecked []string `json:"notChecked"`
+
+	notCheckedOf map[string]notChecked // by NotChecked text, for the baseline
 }
+
+type notChecked struct{ Comp, File string }
 
 func (r amnesiaReport) ok() bool {
 	return len(r.NotChecked) == 0 && !slices.ContainsFunc(r.Resources, func(f fate) bool { return f.Verdict != vReturns })
@@ -459,7 +463,7 @@ func runAmnesia(dir, envFile string, opts lintOptions, progress io.Writer) (amne
 	}
 	lives := make([]*life, len(plan.Jobs))
 	errs := make([]error, len(plan.Jobs))
-	rep := amnesiaReport{Resources: []fate{}, NotChecked: []string{}}
+	rep := amnesiaReport{Resources: []fate{}, NotChecked: []string{}, notCheckedOf: map[string]notChecked{}}
 	pending := make([]int, len(plan.Jobs))
 	for i := range pending {
 		pending[i] = i
@@ -523,12 +527,17 @@ func runAmnesia(dir, envFile string, opts lintOptions, progress io.Writer) (amne
 	}
 	for i, j := range jobs {
 		if err := errors.Join(errs[2*i], errs[2*i+1]); err != nil {
+			text := ""
 			switch {
 			case j.Example == nil:
-				rep.NotChecked = append(rep.NotChecked, j.Name+": no example found")
+				text = j.Name + ": no example found"
 			case !worked[exampleID(j)]:
 				head, _ := explainRenderErr(cmp.Or(errs[2*i], errs[2*i+1]), j.Notes)
-				rep.NotChecked = append(rep.NotChecked, j.Name+" with "+j.Label+": "+head)
+				text = j.Name + " with " + j.Label + ": " + head
+			}
+			if text != "" {
+				rep.NotChecked = append(rep.NotChecked, text)
+				rep.notCheckedOf[text] = notChecked{j.Name, j.Comp.File}
 			}
 			continue
 		}
@@ -602,13 +611,15 @@ func cmdAmnesia(args []string) int {
 	fs.SetOutput(io.Discard)
 	claims := fs.String("claims", "", "use the claims or composites in this directory instead of the examples")
 	envFile := fs.String("env", "", "an EnvironmentConfig file to use instead of the ones found")
-	format := fs.String("o", "text", "output format: text or json")
+	format := fs.String("o", "text", "output format: text, json or github")
+	baseline := fs.String("baseline", "", "ignore the answers recorded in this file; only new ones fail")
+	writeBase := fs.String("write-baseline", "", "record the answers that are not \"comes back\" in this file, then exit 0")
 	list := fs.Bool("list", false, "also list the resources that come back")
 	var excludes multiFlag
 	fs.Var(&excludes, "exclude", "leave out files or directories matching this glob (repeatable)")
 	pos, err := parse(fs, args)
-	if err == nil && *format != "text" && *format != "json" {
-		err = errors.New("unknown output format " + strconv.Quote(*format) + " (want text or json)")
+	if err == nil && *format != "text" && *format != "json" && *format != "github" {
+		err = errors.New("unknown output format " + strconv.Quote(*format) + " (want text, json or github)")
 	}
 	if err != nil || len(pos) > 1 {
 		return badUsage("amnesia", errOr(err, "amnesia takes one directory"))
@@ -629,22 +640,45 @@ func cmdAmnesia(args []string) int {
 	if err != nil {
 		return fail(err)
 	}
-	if *format == "json" {
+	if rep.Total == 0 {
+		for _, n := range rep.NotChecked {
+			fmt.Fprintln(os.Stderr, "not checked:", n)
+		}
+		return fail(errors.New("no cloud resources were rendered, so there is nothing to predict"))
+	}
+	if *writeBase != "" {
+		n, werr := writeAmnesiaBaseline(*writeBase, rep)
+		if werr != nil {
+			return fail(werr)
+		}
+		fmt.Printf("recorded %d answer(s) in %s. Commit it, then run amnesia --baseline %s so only new ones fail.\n", n, *writeBase, *writeBase)
+		return 0
+	}
+	if *baseline != "" {
+		var known, gone int
+		if rep, known, gone, err = applyAmnesiaBaseline(*baseline, rep); err != nil {
+			return fail(err)
+		}
+		if known > 0 {
+			fmt.Fprintf(os.Stderr, "%d answer(s) already in the baseline %s are not counted\n", known, *baseline)
+		}
+		if gone > 0 {
+			fmt.Fprintf(os.Stderr, "%d recorded answer(s) no longer occur; run --write-baseline again to shorten %s\n", gone, *baseline)
+		}
+	}
+	switch *format {
+	case "github":
+		printAmnesiaGitHub(os.Stdout, rep)
+	case "json":
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
 		if err := enc.Encode(rep); err != nil {
 			return fail(err)
 		}
-	} else if rep.Total > 0 {
+	default:
 		printAmnesia(os.Stdout, newStyle(os.Stdout), rep, *list)
 	}
-	switch {
-	case rep.Total == 0:
-		for _, n := range rep.NotChecked {
-			fmt.Fprintln(os.Stderr, "not checked:", n)
-		}
-		return fail(errors.New("no cloud resources were rendered, so there is nothing to predict"))
-	case rep.ok():
+	if rep.ok() {
 		return 0
 	}
 	return 1

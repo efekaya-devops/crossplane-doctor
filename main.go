@@ -139,9 +139,11 @@ func cmdLint(args []string) int {
 	doApply := fs.Bool("apply", false, "with --fix: write the changes to the files")
 	doRender := fs.Bool("render", false, "also render the Compositions lint cannot read, with crossplane render (needs the crossplane CLI and Docker)")
 	envFile := fs.String("env", "", "with --render: an EnvironmentConfig file to use instead of the ones found")
+	doClashes := fs.Bool("clashes", false, "with --render: find composed resources that two composite kinds name the same")
 	fromCluster := fs.Bool("cluster", false, "check the Compositions installed in the cluster instead of files")
 	kctx := fs.String("context", "", "with --cluster: kubeconfig context (default: current)")
 	pos, err := parse(fs, args)
+	*doRender = *doRender || *doClashes
 	if err == nil && *doRender && (*fromCluster || (len(pos) == 1 && pos[0] == "-")) {
 		err = errors.New("--render works on a directory, not with --cluster or stdin")
 	}
@@ -182,6 +184,7 @@ func cmdLint(args []string) int {
 	var findings []lintFinding
 	var skipped []string
 	var outcomes []renderOutcome
+	var clashNotes []string
 	root := "."
 	if len(pos) == 1 {
 		root = pos[0]
@@ -208,6 +211,13 @@ func cmdLint(args []string) int {
 				return fail(rerr)
 			}
 			findings, skipped = mergeRender(findings, skipped, outcomes, ex)
+			if *doClashes {
+				var cf []lintFinding
+				if cf, clashNotes, rerr = lintClashes(path, opts, ex, *envFile, os.Stderr); rerr != nil {
+					return fail(rerr)
+				}
+				findings = append(findings, cf...)
+			}
 		}
 	}
 	var unreadable []string
@@ -252,6 +262,9 @@ func cmdLint(args []string) int {
 		} else if serr := printSARIF(os.Stdout, findings); serr != nil {
 			return fail(serr)
 		}
+		for _, n := range clashNotes {
+			fmt.Fprintln(os.Stderr, "note:", n)
+		}
 		fmt.Fprintf(os.Stderr, "%d problem(s)%s\n", problems, map[bool]string{true: fmt.Sprintf(", %d already in the baseline", knownBase), false: ""}[knownBase > 0])
 		if problems > 0 {
 			return 1
@@ -281,6 +294,7 @@ func cmdLint(args []string) int {
 		notes = append(notes, fmt.Sprintf("%d finding(s) accepted on purpose with `# xdoc:ignore <rule> -- <reason>`", suppressed))
 	}
 	notes = append(notes, badIgnores...)
+	notes = append(notes, clashNotes...)
 	for _, u := range unreadable {
 		notes = append(notes, "skipped, not valid YAML: "+u)
 	}
