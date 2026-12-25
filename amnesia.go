@@ -633,8 +633,8 @@ func runAmnesia(dir, envFile string, opts lintOptions, progress io.Writer) (amne
 
 	// Some resources are composed only once another one reports a value the
 	// cloud assigns. Render once more with made-up values, in the Compositions
-	// that read such values, and judge what is new. A failure here is ignored:
-	// the plain answer stands.
+	// that read such values, and judge what is new. When that fails the plain
+	// answer stands, with a note.
 	ext, rd := slices.Clone(lives), make([]*reads, len(plan.Jobs))
 	var more []int
 	for i, j := range plan.Jobs {
@@ -652,10 +652,17 @@ func runAmnesia(dir, envFile string, opts lintOptions, progress io.Writer) (amne
 	if _, err := iterate(more, maxExtraRounds, ext, errs2, rd); err != nil {
 		return rep, err
 	}
+	var skipped []string
 	for _, i := range more {
 		if errs2[i] != nil || errs2[i^1] != nil {
 			ext[i], ext[i^1] = lives[i], lives[i^1]
+			if n := plan.Jobs[i].Name; !slices.Contains(skipped, n) {
+				skipped = append(skipped, n)
+			}
 		}
+	}
+	if len(skipped) > 0 {
+		fmt.Fprintln(progress, "note: the render with made-up live values failed for "+strings.Join(skipped, ", ")+", so resources that appear only later are not listed for it")
 	}
 
 	// An example that names no Composition is tried with each one; failing on
