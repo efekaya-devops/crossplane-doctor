@@ -15,22 +15,26 @@ var datasetFS embed.FS
 
 // record is the subset of an identity-dataset record this tool uses.
 type record struct {
-	Provider        string       `json:"provider"`
-	ProviderVersion string       `json:"providerVersion"`
-	TerraformType   string       `json:"terraformType"`
-	UpstreamFunc    string       `json:"upstreamFunc"`
-	UpstreamArgs    []string     `json:"upstreamArgs"`
-	Identity        string       `json:"identity"`
-	ExternalNameIs  string       `json:"externalNameIs"`
-	BaseClass       string       `json:"baseClass"`
-	IDTemplate      string       `json:"idTemplate"`
-	CloudType       string       `json:"cloudResourceType"`
-	Pinnable        bool         `json:"pinnable"`
-	WedgeRisk       string       `json:"wedgeRisk"`
-	WedgeReason     string       `json:"wedgeReason"`
-	KnownIssues     []knownIssue `json:"knownIssues"`
-	Cluster         kindRef      `json:"cluster"`
-	Namespaced      kindRef      `json:"namespaced"`
+	Provider        string   `json:"provider"`
+	ProviderVersion string   `json:"providerVersion"`
+	TerraformType   string   `json:"terraformType"`
+	UpstreamFunc    string   `json:"upstreamFunc"`
+	UpstreamArgs    []string `json:"upstreamArgs"`
+	Identity        string   `json:"identity"`
+	ExternalNameIs  string   `json:"externalNameIs"`
+	BaseClass       string   `json:"baseClass"`
+	IDTemplate      string   `json:"idTemplate"`
+	CloudType       string   `json:"cloudResourceType"`
+	// ExternalNameFrom says how to read the external name from a Terraform
+	// state; ObserveFields are the forProvider fields that identify a resource.
+	ExternalNameFrom string         `json:"externalNameFrom"`
+	ObserveFields    []observeField `json:"observeFields"`
+	Pinnable         bool           `json:"pinnable"`
+	WedgeRisk        string         `json:"wedgeRisk"`
+	WedgeReason      string         `json:"wedgeReason"`
+	KnownIssues      []knownIssue   `json:"knownIssues"`
+	Cluster          kindRef        `json:"cluster"`
+	Namespaced       kindRef        `json:"namespaced"`
 }
 
 type knownIssue struct {
@@ -38,6 +42,11 @@ type knownIssue struct {
 	State   string `json:"state"`
 	FixedIn string `json:"fixedIn"`
 	Note    string `json:"note"`
+}
+
+type observeField struct {
+	Field     string `json:"field"`
+	Terraform string `json:"terraform"`
 }
 
 type kindRef struct {

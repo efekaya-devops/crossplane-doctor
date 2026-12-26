@@ -420,6 +420,50 @@ Exit codes: 0 everything comes back, 1 something doesn't, is unknown or could no
 
 For CI, `--write-baseline FILE` records every answer that is not "comes back" and exits 0. Later, `--baseline FILE` fails (exit 1) only on answers that are not recorded. An answer is Composition, composed resource name, kind and verdict. It does not use line numbers, the path of the example or anything that differs per run. A resource that gets worse or changes verdict is new, and so is a Composition that can no longer be rendered. When a recorded answer is gone, one line says so and the baseline can be shortened; the exit stays 0. `-o github` prints one annotation per answer that is not "comes back".
 
+### import
+
+```sh
+crossplane-doctor import STATE|- [--type TYPE] [-n NAMESPACE | --cluster-scoped] [--provider-config NAME] [--region REGION]
+```
+
+Turns a Terraform state into managed resources that only observe. `STATE` is the output of `terraform show -json` or a `terraform.tfstate` file (version 4); `-` reads stdin. The manifests go to stdout, the summary to stderr.
+
+```yaml
+# module.net.azurerm_subnet.this["app"]
+apiVersion: network.azure.m.upbound.io/v1beta2
+kind: Subnet
+metadata:
+  name: net-this-app
+  namespace: default
+  annotations:
+    crossplane.io/external-name: app
+spec:
+  managementPolicies:
+    - Observe
+  forProvider:
+    resourceGroupName: rg-shop
+    virtualNetworkName: vnet
+```
+
+The hard part of an import is the external-name: for one kind it is the name, for another the full cloud ID, for a third a part of it. `import` reads it from the state the way the provider does. For 2,256 of the 2,302 Terraform types in the dataset that rule gives the same result as the provider's own code; one more could not be compared, and 45 have no rule, so those are listed as not written.
+
+A line that starts with `# CHECK:` marks what the state did not settle:
+
+- a field that identifies the resource is missing, for example because the state was written by an older Terraform provider
+- the ID has another shape than the provider expects
+- the provider reads a name back differently than it is
+
+What it does not do:
+
+- **Settings.** Only the fields that identify a resource are written. Other values, secrets among them, never leave the state. Before you change `managementPolicies` to `["*"]`, copy the settings you want to keep from `status.atProvider` to `spec.forProvider`: Crossplane changes the resource to match the spec.
+- **Terraform.** The state stays as it is. Remove a resource from Terraform (`terraform state rm`, or a `removed` block) before Crossplane manages it, or the two will undo each other's changes.
+- **Older providers.** The manifests use the newest API version of the providers named in the summary. An older provider can have other versions and fields.
+- **Compositions.** You get loose managed resources, not claims or composites.
+
+Tested on a live Azure subscription: a resource group, a lock, a role assignment and two identities from a real Terraform state became Ready and Synced, and kept their external-name. AWS and GCP are checked against the provider code and, for a few AWS kinds, against the CRD schemas, not in a live account.
+
+Exit codes: 0 everything written, 1 something to check or not written, 2 error.
+
 ### hashid nacl-rule
 
 ```sh
@@ -442,7 +486,7 @@ nacl-989123708
 - If the cloud resource exists, `crossplane.io/external-name` must hold its name (or, for ID-format kinds, its full ID). `fix` takes the current annotation, then `spec.forProvider.name`, then `metadata.name`, which is right for most providers whose external-name is the resource name. Pass `--external-name` when that guess is wrong. For provider-generated kinds (the identity dataset says the cloud assigns the ID) it doesn't guess: you have to pass the real name or ID. `fix` prints lookup hints for the kinds it knows how to find (subnets, Azure resources, NACL rules) and the known upstream issues for the kind.
 - If it doesn't exist, removing the lock lets the provider create it, or finish a delete.
 
-Pinning external-name does not stop the external-create-pending lock: none of the upjet providers enables deterministic external names (upjet#681). Pinning only protects against the lost-external-name case; a create that never records its result still wedges and still needs `fix`.
+Pinning external-name does not stop the external-create-pending lock: of the upjet providers only provider-upjet-aws enables deterministic external names, since v2.11.0 ([#2265](https://github.com/crossplane-contrib/provider-upjet-aws/pull/2265)). Pinning only protects against the lost-external-name case; a create that never records its result still wedges and still needs `fix`.
 
 The apply step sets external-name, removes both lock annotations and adds `crossplane-doctor/unwedged-at`. That last annotation matters: providers ignore changes to the `external-create-*` annotations, so removing the lock alone doesn't trigger a reconcile, and a locked resource isn't requeued on its own. On the test cluster, removing the pending annotation left the resource sitting there until another annotation changed.
 
@@ -548,7 +592,7 @@ Checked on a k3d cluster with Crossplane 2.5 and provider-nop: the ServiceAccoun
 
 ## Identity data
 
-The binary embeds an identity dataset for the upjet Azure, AWS and GCP providers: 2292 resource kinds with how each one derives its external-name, whether that value is pinnable, the ID template the provider builds, the wedge risk when the ID is lost, and known upstream issues. It is generated from the `config/externalname.go` files and the generated API types of provider-upjet-azure v3.0.0, provider-upjet-aws v2.10.0 and provider-upjet-gcp v3.2.0 (Apache-2.0); [`dataset/SOURCE`](dataset/SOURCE) names the generator run. `lint`, `scan`, `fix` and `explain` all use it.
+The binary embeds an identity dataset for the upjet Azure, AWS and GCP providers: 2302 resource kinds with how each one derives its external-name, whether that value is pinnable, the ID template the provider builds, the wedge risk when the ID is lost, and known upstream issues. It is generated from the `config/externalname.go` files and the generated API types of provider-upjet-azure v3.0.0, provider-upjet-aws v2.11.0 and provider-upjet-gcp v3.2.0 (Apache-2.0); [`dataset/SOURCE`](dataset/SOURCE) names the generator run. `lint`, `scan`, `fix`, `import` and `explain` all use it.
 
 `lint` reports four things, in this order of confidence:
 

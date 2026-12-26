@@ -86,6 +86,7 @@ xdoc scan
 | Write that fix to the files | `crossplane-doctor lint --fix --apply` |
 | Find what is stuck | `crossplane-doctor scan` |
 | Know what comes back if the cluster is lost | `crossplane-doctor amnesia` |
+| Bring Terraform resources into Crossplane, read-only | `terraform show -json \| crossplane-doctor import - > observe.yaml` |
 | Know if a kind can be pinned | `crossplane-doctor explain <Kind>` |
 | Preview the unsticking of one resource | `crossplane-doctor fix <kind>/<name>` |
 | Unstick it | `crossplane-doctor fix <kind>/<name> --apply` |
@@ -160,6 +161,16 @@ crossplane-doctor amnesia . --claims ../state-alpha  # with the claims you reall
 ```
 
 It predicts, from the files alone, which cloud resources a rebuilt cluster finds again, which it creates a second time, and which passwords it makes up again, also for resources that appear only after the cloud reports a value. Needs the crossplane CLI and Docker. See [amnesia](REFERENCE.md#amnesia).
+
+### 7. You have Terraform: bring its resources into Crossplane
+
+```sh
+terraform show -json | crossplane-doctor import - > observe.yaml
+grep -A1 '# CHECK' observe.yaml     # what the state did not settle
+kubectl apply -f observe.yaml
+```
+
+Every resource gets the external-name and the fields its provider needs to find it, and `managementPolicies: [Observe]`: Crossplane reads the resource and never changes or deletes it. Works for Azure, AWS and GCP, offline, and no secret from the state is written. See [import](REFERENCE.md#import).
 
 ### Without admin rights
 

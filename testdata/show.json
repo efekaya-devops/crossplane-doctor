@@ -1,0 +1,10 @@
+{"format_version":"1.0","terraform_version":"1.9.8","values":{"root_module":{
+ "resources":[
+  {"address":"azurerm_storage_account.logs","mode":"managed","type":"azurerm_storage_account","values":{"id":"/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-shop/providers/Microsoft.Storage/storageAccounts/shoplogs","name":"shoplogs","resource_group_name":"rg-shop","primary_access_key":"SECRET-KEY"},"sensitive_values":{"primary_access_key":true}},
+  {"address":"azurerm_linux_function_app.api","mode":"managed","type":"azurerm_linux_function_app","values":{"id":"/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-shop/providers/Microsoft.Web/sites/shop-api"}},
+  {"address":"azurerm_storage_container.old","mode":"managed","type":"azurerm_storage_container","values":{"id":"https://shoplogs.blob.core.windows.net/raw","name":"raw","storage_account_name":"shoplogs"}},
+  {"address":"azurerm_key_vault_secret.db","mode":"managed","type":"azurerm_key_vault_secret","values":{"id":"https://kv-shop.vault.azure.net/secrets/db/0123abcd","key_vault_id":"/subscriptions/x/resourceGroups/rg-shop/providers/Microsoft.KeyVault/vaults/kv-shop","value":"SECRET-VALUE"}},
+  {"address":"data.azurerm_client_config.me","mode":"data","type":"azurerm_client_config","values":{"id":"x"}},
+  {"address":"random_password.db","mode":"managed","type":"random_password","values":{"id":"none","result":"SECRET-RANDOM"}}],
+ "child_modules":[{"address":"module.net","resources":[
+  {"address":"module.net.azurerm_subnet.this[\"app\"]","mode":"managed","type":"azurerm_subnet","values":{"id":"/subscriptions/x/resourceGroups/rg-shop/providers/Microsoft.Network/virtualNetworks/vnet/subnets/app","resource_group_name":"rg-shop","virtual_network_name":"vnet"}}]}]}}}

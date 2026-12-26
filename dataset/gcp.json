@@ -8,6 +8,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -36,6 +37,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -64,6 +66,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -92,6 +95,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -120,6 +124,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -148,6 +153,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -176,6 +182,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -207,6 +214,17 @@
     "identity": "templated",
     "externalNameIs": "backup_id",
     "idTemplate": "projects/{project}/location/{location}/backups/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -238,6 +256,17 @@
     "identity": "templated",
     "externalNameIs": "cluster_id",
     "idTemplate": "projects/{project}/locations/{location}/clusters/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -269,6 +298,13 @@
     "identity": "templated",
     "externalNameIs": "instance_id",
     "idTemplate": "{cluster}/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "cluster",
+        "terraform": "cluster"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -300,6 +336,13 @@
     "identity": "templated",
     "externalNameIs": "user_id",
     "idTemplate": "{cluster}/users/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "cluster",
+        "terraform": "cluster"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -328,6 +371,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -359,6 +403,13 @@
     "identity": "templated",
     "externalNameIs": "endpoint_attachment_id",
     "idTemplate": "{org_id}/endpointAttachments/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "orgId",
+        "terraform": "org_id"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -390,6 +441,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{env_id}/keystores/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "envId",
+        "terraform": "env_id"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -421,6 +479,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{env_id}/references/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "envId",
+        "terraform": "env_id"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -452,6 +517,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{org_id}/envgroups/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "orgId",
+        "terraform": "org_id"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -481,6 +553,7 @@
     "baseClass": "provider-generated",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -515,6 +588,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{org_id}/environments/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "orgId",
+        "terraform": "org_id"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -543,6 +623,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -574,6 +655,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{org_id}/instances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "orgId",
+        "terraform": "org_id"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -603,6 +691,7 @@
     "baseClass": "provider-generated",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -635,6 +724,21 @@
     "baseClass": "templated",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "id:last:1",
+    "observeFields": [
+      {
+        "field": "environment",
+        "terraform": "environment"
+      },
+      {
+        "field": "keystore",
+        "terraform": "keystore"
+      },
+      {
+        "field": "orgId",
+        "terraform": "org_id"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -669,6 +773,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{instance_id}/natAddresses/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "instanceId",
+        "terraform": "instance_id"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -698,6 +809,7 @@
     "baseClass": "provider-generated",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -732,6 +844,13 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "organizations/{param.name}/syncAuthorization",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "name",
+        "terraform": "name"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -763,6 +882,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{env_id}/targetservers/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "envId",
+        "terraform": "env_id"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -791,6 +917,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -822,6 +949,13 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "{project}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -850,6 +984,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -878,6 +1013,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -909,6 +1045,17 @@
     "identity": "templated",
     "externalNameIs": "version_id",
     "idTemplate": "apps/{project}/services/{service}/versions/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "service",
+        "terraform": "service"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -940,6 +1087,17 @@
     "identity": "templated",
     "externalNameIs": "repository_id",
     "idTemplate": "projects/{project}/locations/{location}/repositories/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -968,6 +1126,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -999,6 +1158,17 @@
     "identity": "templated",
     "externalNameIs": "backup_plan_id",
     "idTemplate": "projects/{project}/locations/{location}/backupPlans/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1030,6 +1200,17 @@
     "identity": "templated",
     "externalNameIs": "backup_plan_association_id",
     "idTemplate": "projects/{project}/locations/{location}/backupPlanAssociations/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1061,6 +1242,17 @@
     "identity": "templated",
     "externalNameIs": "backup_vault_id",
     "idTemplate": "projects/{project}/locations/{location}/backupVaults/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1089,6 +1281,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -1120,6 +1313,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{region}/appConnectors/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1151,6 +1355,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{region}/appGateways/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1179,6 +1394,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -1207,6 +1423,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -1238,6 +1455,21 @@
     "identity": "templated",
     "externalNameIs": "listing_id",
     "idTemplate": "projects/{project}/locations/{location}/dataExchanges/{data_exchange_id}/listings/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "dataExchangeId",
+        "terraform": "data_exchange_id"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1266,6 +1498,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -1294,6 +1527,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -1322,6 +1556,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -1353,6 +1588,13 @@
     "identity": "templated",
     "externalNameIs": "dataset_id",
     "idTemplate": "projects/{project}/datasets/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1381,6 +1623,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -1412,6 +1655,17 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "{dataset_id} {role}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "datasetId",
+        "terraform": "dataset_id"
+      },
+      {
+        "field": "role",
+        "terraform": "role"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -1443,6 +1697,21 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "{dataset_id} {role} {member}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "datasetId",
+        "terraform": "dataset_id"
+      },
+      {
+        "field": "member",
+        "terraform": "member"
+      },
+      {
+        "field": "role",
+        "terraform": "role"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -1474,6 +1743,13 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "{dataset_id}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "datasetId",
+        "terraform": "dataset_id"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -1502,6 +1778,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -1533,6 +1810,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/reservations/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1564,6 +1852,13 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "{reservation}/assignments/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "reservation",
+        "terraform": "reservation"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1595,6 +1890,13 @@
     "identity": "templated",
     "externalNameIs": "routine_id",
     "idTemplate": "{dataset_id}/routines/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "datasetId",
+        "terraform": "dataset_id"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1626,6 +1928,17 @@
     "identity": "templated",
     "externalNameIs": "table_id",
     "idTemplate": "{project}/{dataset_id}/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "datasetId",
+        "terraform": "dataset_id"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1654,6 +1967,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -1685,6 +1999,25 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}/datasets/{dataset_id}/tables/{table_id} {member}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "datasetId",
+        "terraform": "dataset_id"
+      },
+      {
+        "field": "member",
+        "terraform": "member"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "tableId",
+        "terraform": "table_id"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -1713,6 +2046,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -1744,6 +2078,17 @@
     "identity": "templated",
     "externalNameIs": "app_profile_id",
     "idTemplate": "projects/{project}/instances/{instance}/appProfiles/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "instance",
+        "terraform": "instance"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1772,6 +2117,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -1803,6 +2149,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/instances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1834,6 +2187,21 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}/instances/{instance} {role}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "instance",
+        "terraform": "instance"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "role",
+        "terraform": "role"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -1865,6 +2233,25 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}/instances/{instance} {role} {member}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "instance",
+        "terraform": "instance"
+      },
+      {
+        "field": "member",
+        "terraform": "member"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "role",
+        "terraform": "role"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -1896,6 +2283,17 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}/instances/{instance}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "instance",
+        "terraform": "instance"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -1927,6 +2325,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/instances/{instance_name}/tables/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "instanceName",
+        "terraform": "instance_name"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -1958,6 +2367,21 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}/tables/{table} {role}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "role",
+        "terraform": "role"
+      },
+      {
+        "field": "table",
+        "terraform": "table"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -1991,6 +2415,25 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}/tables/{table} {role} {member}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "member",
+        "terraform": "member"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "role",
+        "terraform": "role"
+      },
+      {
+        "field": "table",
+        "terraform": "table"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -2024,6 +2467,17 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}/instances/{table}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "table",
+        "terraform": "table"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -2057,6 +2511,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/attestors/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2088,6 +2549,13 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -2119,6 +2587,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/certificates/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2150,6 +2629,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/global/certificateMaps/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2181,6 +2667,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/global/certificateMaps/{map}/certificateMapEntries/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "map",
+        "terraform": "map"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2212,6 +2709,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/dnsAuthorizations/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2243,6 +2751,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/trustConfigs/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2272,6 +2791,7 @@
     "baseClass": "provider-generated",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -2304,6 +2824,7 @@
     "baseClass": "provider-generated",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -2335,6 +2856,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -2366,6 +2888,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{parent}/locations/global/quotaPreferences/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "parent",
+        "terraform": "parent"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2394,6 +2923,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -2425,6 +2955,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "locations/{location}/namespaces/{project}/services/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2453,6 +2994,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -2484,6 +3026,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/jobs/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2512,6 +3065,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -2540,6 +3094,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -2568,6 +3123,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -2599,6 +3155,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/services/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2630,6 +3197,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{region}/jobs/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2661,6 +3239,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/queues/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2689,6 +3278,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -2717,6 +3307,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -2748,6 +3339,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/workerPools/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2779,6 +3381,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/functions/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2810,6 +3423,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{project}/{region}/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2838,6 +3462,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -2869,6 +3494,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{region}/environments/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2900,6 +3536,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/addresses/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2928,6 +3575,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -2959,6 +3607,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/zones/{zone}/autoscalers/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "zone",
+        "terraform": "zone"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -2990,6 +3649,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/backendBuckets/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3018,6 +3684,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3049,6 +3716,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/backendServices/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3077,6 +3751,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3108,6 +3783,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/zones/{zone}/disks/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "zone",
+        "terraform": "zone"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3136,6 +3822,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3164,6 +3851,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3195,6 +3883,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/externalVpnGateways/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3226,6 +3921,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/firewalls/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3255,6 +3957,7 @@
     "baseClass": "provider-generated",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -3286,6 +3989,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3314,6 +4018,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3345,6 +4050,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/forwardingRules/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3376,6 +4092,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/addresses/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3407,6 +4130,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/forwardingRules/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3435,6 +4165,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3466,6 +4197,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/networkEndpointGroups/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3497,6 +4235,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/vpnGateways/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3528,6 +4277,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/healthChecks/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3559,6 +4315,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/httpHealthChecks/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3590,6 +4353,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/httpsHealthChecks/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3621,6 +4391,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/images/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3649,6 +4426,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3680,6 +4458,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/zones/{zone}/instances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "zone",
+        "terraform": "zone"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3708,6 +4497,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3739,6 +4529,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/zones/{zone}/instanceGroups/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "zone",
+        "terraform": "zone"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3770,6 +4571,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/zones/{zone}/instanceGroupManagers/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "zone",
+        "terraform": "zone"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3798,6 +4610,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3826,6 +4639,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3854,6 +4668,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -3885,6 +4700,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/interconnectAttachments/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3916,6 +4742,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/sslCertificates/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3947,6 +4780,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/networks/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -3975,6 +4815,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4006,6 +4847,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/zones/{zone}/networkEndpointGroups/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "zone",
+        "terraform": "zone"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4037,6 +4889,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/firewallPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4068,6 +4927,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/firewallPolicies/{firewall_policy}/associations/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "firewallPolicy",
+        "terraform": "firewall_policy"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4099,6 +4969,21 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}/global/firewallPolicies/{firewall_policy}/rules/{priority}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "firewallPolicy",
+        "terraform": "firewall_policy"
+      },
+      {
+        "field": "priority",
+        "terraform": "priority"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -4130,6 +5015,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{project}/{network}/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "network",
+        "terraform": "network"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4158,6 +5050,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4189,6 +5082,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/zones/{zone}/nodeGroups/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "zone",
+        "terraform": "zone"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4220,6 +5124,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/nodeTemplates/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4251,6 +5166,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/packetMirrorings/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4279,6 +5205,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4307,6 +5234,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4335,6 +5263,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4363,6 +5292,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4391,6 +5321,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4422,6 +5353,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/autoscalers/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4453,6 +5395,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/backendServices/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4484,6 +5437,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/disks/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4512,6 +5476,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4540,6 +5505,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4571,6 +5537,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/healthChecks/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4599,6 +5576,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4627,6 +5605,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4658,6 +5637,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/networkEndpointGroups/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4689,6 +5679,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/firewallPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4720,6 +5721,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/firewallPolicies/{firewall_policy}/associations/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "firewallPolicy",
+        "terraform": "firewall_policy"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4748,6 +5764,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -4779,6 +5796,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/securityPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4810,6 +5838,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/sslCertificates/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4841,6 +5880,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/sslPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4872,6 +5922,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/targetHttpProxies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4903,6 +5964,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/targetHttpsProxies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4934,6 +6006,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/targetTcpProxies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4965,6 +6048,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/urlMaps/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -4996,6 +6090,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/zones/{zone}/reservations/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "zone",
+        "terraform": "zone"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5027,6 +6132,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/resourcePolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5058,6 +6174,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/routes/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5089,6 +6212,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/routers/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5117,6 +6251,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -5148,6 +6283,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/routers/{router}/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      },
+      {
+        "field": "router",
+        "terraform": "router"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5179,6 +6329,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{router}/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "router",
+        "terraform": "router"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5210,6 +6367,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/securityPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5241,6 +6405,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/serviceAttachments/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5269,6 +6444,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -5297,6 +6473,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -5328,6 +6505,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/snapshots/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5356,6 +6540,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -5387,6 +6572,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/sslCertificates/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5418,6 +6610,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/sslPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5449,6 +6648,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/subnetworks/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5477,6 +6687,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -5508,6 +6719,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/targetGrpcProxies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5539,6 +6757,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/targetHttpProxies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5570,6 +6795,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/targetHttpsProxies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5601,6 +6833,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/zones/{zone}/targetInstances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "zone",
+        "terraform": "zone"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5632,6 +6875,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/targetPools/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5663,6 +6917,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/targetSslProxies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5694,6 +6955,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/targetTcpProxies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5725,6 +6993,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/global/urlMaps/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5756,6 +7031,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/targetVpnGateways/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5787,6 +7073,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/regions/{region}/vpnTunnels/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5818,6 +7115,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/notes/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5849,6 +7153,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/attachedClusters/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5880,6 +7195,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/clusters/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5911,6 +7237,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{project}/{location}/{cluster}/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "cluster",
+        "terraform": "cluster"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5942,6 +7283,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/azureClients/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -5973,6 +7325,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/clusters/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6004,6 +7367,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{project}/{location}/{cluster}/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "cluster",
+        "terraform": "cluster"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6035,6 +7413,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/clusters/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6066,6 +7455,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{project}/{location}/{cluster}/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "cluster",
+        "terraform": "cluster"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6094,6 +7498,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6122,6 +7527,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6150,6 +7556,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6178,6 +7585,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6206,6 +7614,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6237,6 +7646,17 @@
     "identity": "templated",
     "externalNameIs": "tag_template_id",
     "idTemplate": "projects/{project}/locations/{region}/tagTemplates/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6265,6 +7685,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6296,6 +7717,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{region}/instances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6324,6 +7756,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6352,6 +7785,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6380,6 +7814,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6408,6 +7843,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6436,6 +7872,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6467,6 +7904,17 @@
     "identity": "templated",
     "externalNameIs": "aspect_type_id",
     "idTemplate": "projects/{project}/locations/{location}/aspectTypes/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6498,6 +7946,25 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/lakes/{lake}/zones/{dataplex_zone}/assets/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "dataplexZone",
+        "terraform": "dataplex_zone"
+      },
+      {
+        "field": "lake",
+        "terraform": "lake"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6529,6 +7996,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/lakes/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6560,6 +8038,21 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}/locations/{location}/lakes/{lake}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "lake",
+        "terraform": "lake"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -6591,6 +8084,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/lakes/{lake}/zones/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "lake",
+        "terraform": "lake"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6622,6 +8130,17 @@
     "identity": "templated",
     "externalNameIs": "policy_id",
     "idTemplate": "projects/{project}/locations/{location}/autoscalingPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6650,6 +8169,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6678,6 +8198,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6709,6 +8230,17 @@
     "identity": "templated",
     "externalNameIs": "service_id",
     "idTemplate": "projects/{project}/locations/{location}/services/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6740,6 +8272,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/workflowTemplates/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6771,6 +8314,17 @@
     "identity": "templated",
     "externalNameIs": "connection_profile_id",
     "idTemplate": "projects/{project}/locations/{location}/connectionProfiles/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6802,6 +8356,17 @@
     "identity": "templated",
     "externalNameIs": "private_connection_id",
     "idTemplate": "projects/{project}/locations/{location}/privateConnections/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6833,6 +8398,17 @@
     "identity": "templated",
     "externalNameIs": "stream_id",
     "idTemplate": "projects/{project}/locations/{location}/streams/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6864,6 +8440,17 @@
     "identity": "templated",
     "externalNameIs": "account_connector_id",
     "idTemplate": "projects/{project}/locations/{location}/accountConnectors/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6895,6 +8482,17 @@
     "identity": "templated",
     "externalNameIs": "connection_id",
     "idTemplate": "projects/{project}/locations/{location}/connections/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6926,6 +8524,21 @@
     "identity": "templated",
     "externalNameIs": "git_repository_link_id",
     "idTemplate": "projects/{project}/locations/{location}/connections/{parent_connection}/gitRepositoryLinks/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "parentConnection",
+        "terraform": "parent_connection"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -6954,6 +8567,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -6982,6 +8596,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7010,6 +8625,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7038,6 +8654,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7066,6 +8683,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7094,6 +8712,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7122,6 +8741,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7150,6 +8770,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7181,6 +8802,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/managedZones/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7209,6 +8837,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7240,6 +8869,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/policies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7268,6 +8904,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7299,6 +8936,13 @@
     "identity": "templated",
     "externalNameIs": "response_policy_name",
     "idTemplate": "projects/{project}/responsePolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7330,6 +8974,17 @@
     "identity": "templated",
     "externalNameIs": "rule_name",
     "idTemplate": "projects/{project}/responsePolicies/{response_policy}/rules/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "responsePolicy",
+        "terraform": "response_policy"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7358,6 +9013,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7387,6 +9043,7 @@
     "baseClass": "provider-generated",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -7428,6 +9085,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/channels/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7459,6 +9127,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/googleChannelConfig",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -7490,6 +9169,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/triggers/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7521,6 +9211,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/backups/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7552,6 +9253,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/instances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7583,6 +9295,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/instances/{instance}/snapshots/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "instance",
+        "terraform": "instance"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7614,6 +9341,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/releases/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7642,6 +9376,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7673,6 +9408,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/databases/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7704,6 +9446,21 @@
     "identity": "templated",
     "externalNameIs": "field",
     "idTemplate": "projects/{project}/databases/{database}/collectionGroups/{collection}/fields/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "collection",
+        "terraform": "collection"
+      },
+      {
+        "field": "database",
+        "terraform": "database"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7732,6 +9489,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7760,6 +9518,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7795,6 +9554,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -7826,6 +9586,17 @@
     "identity": "templated",
     "externalNameIs": "code_repository_index_id",
     "idTemplate": "projects/{project}/locations/{location}/codeRepositoryIndexes/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7857,6 +9628,17 @@
     "identity": "templated",
     "externalNameIs": "code_tools_setting_id",
     "idTemplate": "projects/{project}/locations/{location}/codeToolsSettings/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7888,6 +9670,17 @@
     "identity": "templated",
     "externalNameIs": "data_sharing_with_google_setting_id",
     "idTemplate": "projects/{project}/locations/{location}/dataSharingWithGoogleSettings/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7919,6 +9712,17 @@
     "identity": "templated",
     "externalNameIs": "gemini_gcp_enablement_setting_id",
     "idTemplate": "projects/{project}/locations/{location}/geminiGcpEnablementSettings/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7950,6 +9754,17 @@
     "identity": "templated",
     "externalNameIs": "logging_setting_id",
     "idTemplate": "projects/{project}/locations/{location}/loggingSettings/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -7981,6 +9796,17 @@
     "identity": "templated",
     "externalNameIs": "release_channel_setting_id",
     "idTemplate": "projects/{project}/locations/{location}/releaseChannelSettings/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8012,6 +9838,21 @@
     "identity": "templated",
     "externalNameIs": "repository_group_id",
     "idTemplate": "projects/{project}/locations/{location}/codeRepositoryIndexes/{code_repository_index}/repositoryGroups/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "codeRepositoryIndex",
+        "terraform": "code_repository_index"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8043,6 +9884,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/backupPlans/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8074,6 +9926,17 @@
     "identity": "templated",
     "externalNameIs": "membership_id",
     "idTemplate": "projects/{project}/locations/{location}/memberships/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8102,6 +9965,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8130,6 +9994,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8158,6 +10023,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8186,6 +10052,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8217,6 +10084,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{parent}/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "parent",
+        "terraform": "parent"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8248,6 +10122,17 @@
     "identity": "templated",
     "externalNameIs": "policy_binding_id",
     "idTemplate": "folders/{folder}/locations/{location}/policyBindings/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "folder",
+        "terraform": "folder"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8279,6 +10164,17 @@
     "identity": "templated",
     "externalNameIs": "oauth_client_id",
     "idTemplate": "projects/{project}/locations/{location}/oauthClients/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8310,6 +10206,21 @@
     "identity": "templated",
     "externalNameIs": "oauth_client_credential_id",
     "idTemplate": "projects/{project}/locations/{location}/oauthClients/{oauthclient}/credentials/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "oauthclient",
+        "terraform": "oauthclient"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8341,6 +10252,17 @@
     "identity": "templated",
     "externalNameIs": "policy_binding_id",
     "idTemplate": "organizations/{organization}/locations/{location}/policyBindings/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "organization",
+        "terraform": "organization"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8372,6 +10294,17 @@
     "identity": "templated",
     "externalNameIs": "principal_access_boundary_policy_id",
     "idTemplate": "organizations/{organization}/locations/{location}/principalAccessBoundaryPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "organization",
+        "terraform": "organization"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8403,6 +10336,17 @@
     "identity": "templated",
     "externalNameIs": "policy_binding_id",
     "idTemplate": "projects/{project}/locations/{location}/policyBindings/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8434,6 +10378,13 @@
     "identity": "templated",
     "externalNameIs": "workload_identity_pool_id",
     "idTemplate": "projects/{project}/locations/global/workloadIdentityPools/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8465,6 +10416,17 @@
     "identity": "templated",
     "externalNameIs": "workload_identity_pool_provider_id",
     "idTemplate": "projects/{project}/locations/global/workloadIdentityPools/{workload_identity_pool_id}/providers/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "workloadIdentityPoolId",
+        "terraform": "workload_identity_pool_id"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8493,6 +10455,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8521,6 +10484,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8552,6 +10516,21 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "/projects/{project}/iap_web {role} {member}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "member",
+        "terraform": "member"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "role",
+        "terraform": "role"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -8580,6 +10559,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8608,6 +10588,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8636,6 +10617,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8664,6 +10646,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8695,6 +10678,13 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}/config",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -8723,6 +10713,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8751,6 +10742,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8779,6 +10771,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8807,6 +10800,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8835,6 +10829,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8863,6 +10858,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8891,6 +10887,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8922,6 +10919,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{key_ring}/cryptoKeys/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "keyRing",
+        "terraform": "key_ring"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -8950,6 +10954,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -8978,6 +10983,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9009,6 +11015,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/keyRings/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9037,6 +11054,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9068,6 +11086,13 @@
     "identity": "templated",
     "externalNameIs": "import_job_id",
     "idTemplate": "{key_ring}/importJobs/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "keyRing",
+        "terraform": "key_ring"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9096,6 +11121,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9127,6 +11153,21 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "folders/{folder}/locations/{location}/buckets/{bucket_id}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "bucketId",
+        "terraform": "bucket_id"
+      },
+      {
+        "field": "folder",
+        "terraform": "folder"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -9158,6 +11199,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "folders/{folder}/exclusions/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "folder",
+        "terraform": "folder"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9189,6 +11237,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "folders/{folder}/sinks/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "folder",
+        "terraform": "folder"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9220,6 +11275,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{parent}/locations/{location}/buckets/{bucket}/views/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "bucket",
+        "terraform": "bucket"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "parent",
+        "terraform": "parent"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9248,6 +11318,7 @@
     "identity": "name",
     "externalNameIs": "name",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9279,6 +11350,21 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project}/locations/{location}/buckets/{bucket_id}",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "bucketId",
+        "terraform": "bucket_id"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -9310,6 +11396,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/exclusions/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9341,6 +11434,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/sinks/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9370,6 +11470,21 @@
     "baseClass": "templated",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "attributes:acl_id",
+    "observeFields": [
+      {
+        "field": "cluster",
+        "terraform": "cluster"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -9404,6 +11519,17 @@
     "identity": "templated",
     "externalNameIs": "cluster_id",
     "idTemplate": "projects/{project}/locations/{location}/clusters/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9435,6 +11561,17 @@
     "identity": "templated",
     "externalNameIs": "connect_cluster_id",
     "idTemplate": "projects/{project}/locations/{location}/connectClusters/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9466,6 +11603,21 @@
     "identity": "templated",
     "externalNameIs": "connector_id",
     "idTemplate": "projects/{project}/locations/{location}/connectClusters/{connect_cluster}/connectors/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "connectCluster",
+        "terraform": "connect_cluster"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9497,6 +11649,21 @@
     "identity": "templated",
     "externalNameIs": "topic_id",
     "idTemplate": "projects/{project}/locations/{location}/clusters/{cluster}/topics/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "cluster",
+        "terraform": "cluster"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9525,6 +11692,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9556,6 +11724,17 @@
     "identity": "templated",
     "externalNameIs": "instance_id",
     "idTemplate": "projects/{project}/locations/{location}/instances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9587,6 +11766,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{region}/instances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9615,6 +11805,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9646,6 +11837,17 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "{parent}/locations/{location}/floorSetting",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "parent",
+        "terraform": "parent"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -9677,6 +11879,17 @@
     "identity": "templated",
     "externalNameIs": "template_id",
     "idTemplate": "projects/{project}/locations/{location}/templates/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9705,6 +11918,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9733,6 +11947,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9761,6 +11976,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9789,6 +12005,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9817,6 +12034,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9848,6 +12066,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "locations/global/metricsScopes/{metrics_scope}/projects/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "metricsScope",
+        "terraform": "metrics_scope"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9876,6 +12101,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9907,6 +12133,13 @@
     "identity": "templated",
     "externalNameIs": "service_id",
     "idTemplate": "projects/{project}/services/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -9935,6 +12168,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9963,6 +12197,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -9994,6 +12229,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/global/hubs/{hub}/groups/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "hub",
+        "terraform": "hub"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10022,6 +12268,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -10053,6 +12300,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/global/internalRanges/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10084,6 +12338,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/regionalEndpoints/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10115,6 +12380,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/serviceConnectionPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10143,6 +12419,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -10171,6 +12448,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -10202,6 +12480,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{parent}/locations/{location}/addressGroups/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "parent",
+        "terraform": "parent"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10233,6 +12522,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/backendAuthenticationConfigs/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10264,6 +12564,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/clientTlsPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10295,6 +12606,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/dnsThreatDetectors/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10326,6 +12648,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/gatewaySecurityPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10357,6 +12690,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/gatewaySecurityPolicies/{gateway_security_policy}/rules/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "gatewaySecurityPolicy",
+        "terraform": "gateway_security_policy"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10388,6 +12736,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/serverTlsPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10419,6 +12778,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/tlsInspectionPolicies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10450,6 +12820,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/urlLists/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10481,6 +12862,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/gateways/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10512,6 +12904,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/lbTrafficExtensions/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10543,6 +12946,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/wasmPlugins/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10574,6 +12988,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/environments/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10605,6 +13030,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/instances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10633,6 +13069,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -10664,6 +13101,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/runtimes/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10692,6 +13140,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -10723,6 +13172,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{parent}/customConstraints/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "parent",
+        "terraform": "parent"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10754,6 +13210,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{parent}/policies/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "parent",
+        "terraform": "parent"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10782,6 +13245,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -10810,6 +13274,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -10838,6 +13303,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -10869,6 +13335,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/osPolicyAssignments/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10900,6 +13377,13 @@
     "identity": "templated",
     "externalNameIs": "patch_deployment_id",
     "idTemplate": "projects/{project}/patchDeployments/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10928,6 +13412,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -10959,6 +13444,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/caPools/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -10987,6 +13483,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11018,6 +13515,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/caPools/{pool}/certificates/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "pool",
+        "terraform": "pool"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11049,6 +13561,21 @@
     "identity": "templated",
     "externalNameIs": "certificate_authority_id",
     "idTemplate": "projects/{project}/locations/{location}/caPools/{pool}/certificateAuthorities/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "pool",
+        "terraform": "pool"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11080,6 +13607,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{location}/certificateTemplates/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11108,6 +13646,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11136,6 +13675,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11167,6 +13707,13 @@
     "identity": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{project_id}/accessApprovalSettings",
+    "externalNameFrom": "id",
+    "observeFields": [
+      {
+        "field": "projectId",
+        "terraform": "project_id"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "low",
     "wedgeReason": "the ID template does not use the external name; the annotation does not change the ID",
@@ -11198,6 +13745,7 @@
     "baseClass": "templated",
     "externalNameIs": "",
     "idTemplate": "projects/{name}",
+    "externalNameFrom": "template",
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -11229,6 +13777,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11260,6 +13809,13 @@
     "identity": "templated",
     "externalNameIs": "role_id",
     "idTemplate": "projects/{project}/roles/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11288,6 +13844,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11316,6 +13873,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11344,6 +13902,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11375,6 +13934,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{region}/reservations/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11406,6 +13976,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{zone}/subscriptions/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "zone",
+        "terraform": "zone"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11437,6 +14018,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{zone}/topics/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "zone",
+        "terraform": "zone"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11468,6 +14060,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/schemas/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11499,6 +14098,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/subscriptions/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11527,6 +14133,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11558,6 +14165,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/topics/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11586,6 +14200,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11617,6 +14232,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{region}/clusters/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11648,6 +14274,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{region}/clusters/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11679,6 +14316,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{region}/instances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11710,6 +14358,13 @@
     "identity": "templated",
     "externalNameIs": "secret_id",
     "idTemplate": "projects/{project}/secrets/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11738,6 +14393,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11778,6 +14434,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11807,6 +14464,13 @@
     "baseClass": "templated",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "attributes:account_id",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -11838,6 +14502,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11866,6 +14531,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11894,6 +14560,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -11925,6 +14592,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "services/{service}/projects/{project}/global/networks/{network}/peeredDnsDomains/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "network",
+        "terraform": "network"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "service",
+        "terraform": "service"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -11955,12 +14637,13 @@
     ],
     "identity": "templated",
     "externalNameIs": "name",
-    "idTemplate": "{\u003cno value\u003e}/repos/{name}",
+    "idTemplate": "{<no value>}/repos/{name}",
+    "externalNameFrom": "template",
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
     "templateProblems": [
-      "unknown root \".terraformProviderConfig\" (renders as \u003cno value\u003e)"
+      "unknown root \".terraformProviderConfig\" (renders as <no value>)"
     ],
     "cloudResourceType": "",
     "cluster": {
@@ -11987,6 +14670,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12018,6 +14702,21 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/instances/{instance}/databases/{database}/backupSchedules/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "database",
+        "terraform": "database"
+      },
+      {
+        "field": "instance",
+        "terraform": "instance"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -12049,6 +14748,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{instance}/instance/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "instance",
+        "terraform": "instance"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -12077,6 +14783,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12107,12 +14814,13 @@
     ],
     "identity": "templated",
     "externalNameIs": "name",
-    "idTemplate": "{\u003cno value\u003e}/instance/{name}",
+    "idTemplate": "{<no value>}/instance/{name}",
+    "externalNameFrom": "template",
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
     "templateProblems": [
-      "unknown root \".terraformProviderConfig\" (renders as \u003cno value\u003e)"
+      "unknown root \".terraformProviderConfig\" (renders as <no value>)"
     ],
     "cloudResourceType": "",
     "cluster": {
@@ -12139,6 +14847,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12170,6 +14879,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/instances/{instance}/databases/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "instance",
+        "terraform": "instance"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -12201,6 +14921,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/instances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -12232,6 +14959,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/instances/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -12260,6 +14994,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12289,6 +15024,17 @@
     "baseClass": "name",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "attributes:name",
+    "observeFields": [
+      {
+        "field": "host",
+        "terraform": "host"
+      },
+      {
+        "field": "instance",
+        "terraform": "instance"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -12334,6 +15080,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "{project}/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -12364,6 +15117,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12392,6 +15146,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12420,6 +15175,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12448,6 +15204,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12476,6 +15233,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12504,6 +15262,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12532,6 +15291,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12560,6 +15320,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12589,6 +15350,17 @@
     "baseClass": "provider-generated",
     "externalNameIs": "",
     "idTemplate": "",
+    "externalNameFrom": "",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": false,
     "wedgeRisk": "medium",
     "wedgeReason": "",
@@ -12623,6 +15395,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12651,6 +15424,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12679,6 +15453,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12710,6 +15485,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12738,6 +15514,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12769,6 +15546,13 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/agentPools/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -12797,6 +15581,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12825,6 +15610,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12853,6 +15639,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12881,6 +15668,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12909,6 +15697,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -12940,6 +15729,17 @@
     "identity": "templated",
     "externalNameIs": "collection_id",
     "idTemplate": "projects/{project}/locations/{location}/collections/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -12971,6 +15771,21 @@
     "identity": "templated",
     "externalNameIs": "index_id",
     "idTemplate": "projects/{project}/locations/{location}/collections/{collection_id}/indexes/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "collectionId",
+        "terraform": "collection_id"
+      },
+      {
+        "field": "location",
+        "terraform": "location"
+      },
+      {
+        "field": "project",
+        "terraform": "project"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -12999,6 +15814,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -13027,6 +15843,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -13055,6 +15872,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -13083,6 +15901,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -13111,6 +15930,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -13139,6 +15959,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -13167,6 +15988,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
@@ -13198,6 +16020,17 @@
     "identity": "templated",
     "externalNameIs": "display_name",
     "idTemplate": "projects/{project}/locations/{region}/tensorboards/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -13229,6 +16062,17 @@
     "identity": "templated",
     "externalNameIs": "name",
     "idTemplate": "projects/{project}/locations/{region}/connectors/{name}",
+    "externalNameFrom": "template",
+    "observeFields": [
+      {
+        "field": "project",
+        "terraform": "project"
+      },
+      {
+        "field": "region",
+        "terraform": "region"
+      }
+    ],
     "pinnable": true,
     "wedgeRisk": "low",
     "wedgeReason": "",
@@ -13257,6 +16101,7 @@
     "identity": "provider-generated",
     "externalNameIs": "cloud-generated ID",
     "idTemplate": "",
+    "externalNameFrom": "id",
     "pinnable": false,
     "wedgeRisk": "high",
     "wedgeReason": "the cloud assigns the ID; if the provider loses it the resource wedges and must be looked up in the cloud",
