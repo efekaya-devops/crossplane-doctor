@@ -30,6 +30,7 @@ Commands:
   fix       print, or with --apply perform, the steps to unstick one resource
   lint      check Compositions (files, or --cluster) for external-name problems
   amnesia   predict which cloud resources come back if the cluster is lost
+  import    turn a Terraform state into read-only Crossplane resources (offline)
   explain   show how a kind's external-name works (offline)
   hashid    compute a cloud ID that Terraform derives by hashing (offline)
   version   print the version (also --version)
@@ -38,7 +39,7 @@ Run '{p} help <command>' for what a command does, its flags and examples.
 
 Permissions: scan, fix and lint --cluster read the cluster, and fix --apply
 changes it. That usually needs platform-admin rights. lint on files, amnesia,
-explain and hashid work offline for anyone.
+import, explain and hashid work offline for anyone.
 
 Exit codes: 0 nothing found, 1 findings, 2 error.
 `
@@ -350,6 +351,43 @@ Examples:
   {p} amnesia --baseline amnesia-baseline.json
 
 Exit codes: 0 everything comes back, 1 something doesn't or is unknown, 2 error.
+`,
+	"import": `import: turn a Terraform state into read-only Crossplane resources
+
+Usage: {p} import STATE|- [--type TYPE] [-n NAMESPACE | --cluster-scoped]
+                          [--provider-config NAME] [--region REGION]
+
+Writes one managed resource per Terraform resource, with managementPolicies set
+to Observe: Crossplane reads the cloud resource and never changes or deletes it.
+Each one gets the external-name the provider expects and the fields it needs to
+find the resource. It covers the Azure, AWS and GCP providers.
+
+It works offline: it doesn't contact a cloud, a cluster or Terraform, and it
+doesn't apply anything. A state holds secrets. Only IDs, names and other
+identifying fields are written, and values marked sensitive are left out.
+
+STATE is the output of 'terraform show -json' or a terraform.tfstate file.
+The manifests go to stdout and the summary to stderr. A resource that
+needs your attention has a line that starts with '# CHECK:'.
+
+Flags:
+  --type TYPE             only this Terraform type (repeatable)
+  -n NAMESPACE            namespace for the resources (default "default")
+  --cluster-scoped        write the cluster-scoped kinds of Crossplane v1
+  --provider-config NAME  provider config to use (a ClusterProviderConfig, or a
+                          ProviderConfig with --cluster-scoped)
+  --region REGION         AWS region for resources whose state doesn't name one
+
+Examples:
+  terraform show -json | {p} import - > observe.yaml
+  {p} import terraform.tfstate --type aws_vpc --type aws_subnet
+  {p} import state.json -n platform --provider-config prod
+
+Crossplane doesn't take over the resources until you change
+managementPolicies. Compare spec.forProvider with the real resource before
+you do: Crossplane changes the resource to match the spec.
+
+Exit codes: 0 everything written, 1 something to check or not written, 2 error.
 `,
 	"explain": `explain: how does a kind's external-name work?
 

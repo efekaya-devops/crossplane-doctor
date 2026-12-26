@@ -67,6 +67,8 @@ func main() {
 		code = cmdFix(args)
 	case "amnesia":
 		code = cmdAmnesia(args)
+	case "import":
+		code = cmdImport(args)
 	case "explain":
 		code = cmdExplain(args)
 	case "hashid":

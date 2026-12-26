@@ -11,8 +11,8 @@ func TestLoadDataset(t *testing.T) {
 	for _, r := range ds {
 		seen[r] = true
 	}
-	if len(seen) != 2292 {
-		t.Errorf("got %d distinct records, want 2292", len(seen))
+	if len(seen) != 2302 {
+		t.Errorf("got %d distinct records, want 2302", len(seen))
 	}
 	cases := []struct{ key, terraformType string }{
 		{"web.azure.upbound.io/LinuxWebApp", "azurerm_linux_web_app"},
