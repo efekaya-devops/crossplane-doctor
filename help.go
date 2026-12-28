@@ -31,15 +31,18 @@ Commands:
   lint      check Compositions (files, or --cluster) for external-name problems
   amnesia   predict which cloud resources come back if the cluster is lost
   import    turn a Terraform state into read-only Crossplane resources (offline)
+  upgrade   compare the kinds you use with a newer provider release (offline)
   explain   show how a kind's external-name works (offline)
+  known     look up an error message in the list of known failures (offline)
   hashid    compute a cloud ID that Terraform derives by hashing (offline)
+  mcp       answer questions from an AI assistant (MCP server, read-only)
   version   print the version (also --version)
 
 Run '{p} help <command>' for what a command does, its flags and examples.
 
 Permissions: scan, fix and lint --cluster read the cluster, and fix --apply
 changes it. That usually needs platform-admin rights. lint on files, amnesia,
-import, explain and hashid work offline for anyone.
+import, upgrade, explain, known and hashid work offline for anyone.
 
 Exit codes: 0 nothing found, 1 findings, 2 error.
 `
@@ -410,6 +413,79 @@ Examples:
   {p} explain Subnet -o json
 
 Exit codes: 0 found, 1 ambiguous, 2 not found or error.
+`,
+	"upgrade": `upgrade: which kinds change in a newer provider release?
+
+Usage: {p} upgrade [DIR|FILE] [--exclude GLOB] [-o json]
+
+Compares every Azure, AWS and GCP managed resource kind in the files with the
+provider releases in the identity dataset (it prints which ones). It works
+offline and also reads the resources inside go-templates.
+
+Answers:
+  gone              the kind does not exist in that release
+  API version gone  the kind exists, but not with this apiVersion
+  newer version     it still exists; the newer version can have other fields
+
+It compares kinds and API versions only, not fields, defaults or behaviour.
+
+Flags:
+  --exclude GLOB  leave out files or directories (repeatable)
+  -o json         the result as JSON
+
+Examples:
+  {p} upgrade
+  {p} upgrade compositions/ -o json
+
+Exit codes: 0 nothing is gone, 1 a kind or API version is gone, 2 error.
+`,
+	"known": `known: look up an error message
+
+Usage: {p} known [TEXT|-]
+
+Searches a list of failures of Crossplane, its Azure provider and Argo CD that
+were met on real clusters. Each one has the cause, the fix, and what it is based
+on. Without TEXT it lists them all; - reads the text from stdin. Offline.
+
+Examples:
+  {p} known 'cannot determine creation result'
+  kubectl describe subnet.network.azure.upbound.io/my-subnet | {p} known -
+
+Exit codes: 0 found, 1 no match, 2 error.
+`,
+	"mcp": `mcp: answer questions from an AI assistant
+
+Usage: {p} mcp [--dir DIR] [--context NAME]
+
+An MCP server on stdin and stdout, for Claude Code, Claude Desktop, Cursor, VS
+Code and other clients. The client starts it; you don't run it yourself.
+
+Tools: check_compositions, rebuild_test, find_stuck_resources,
+explain_stuck_resource, import_terraform_state, check_provider_upgrade and
+find_known_failure. They run the commands of this program and change nothing:
+there is no tool for 'fix --apply'.
+
+What the assistant can see:
+  files    only what is under --dir (default: the directory it is started in)
+  cluster  what your kubeconfig user can read, in the context you choose here;
+           the assistant cannot pick another one
+The answers go to the assistant, and so to its provider. They can hold resource
+names, cloud IDs and error messages. Values that a Terraform state marks as
+sensitive, and generated passwords, are left out.
+
+rebuild_test, and check_compositions with render, start the function images your
+files name in Docker, like 'crossplane render' does. Use them on files you trust.
+
+Flags:
+  --dir DIR       the only directory the tools may read
+  --context NAME  kubeconfig context to use (default: the current one)
+
+Examples:
+  # Claude Code, in the repository with your Compositions
+  claude mcp add crossplane-doctor -- {p} mcp
+
+  # another directory and a fixed cluster
+  claude mcp add crossplane-doctor -- {p} mcp --dir ~/platform --context dev
 `,
 	"hashid": `hashid: compute a cloud ID that Terraform derives by hashing
 

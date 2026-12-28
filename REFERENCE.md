@@ -464,6 +464,81 @@ Tested on a live Azure subscription: a resource group, a lock, a role assignment
 
 Exit codes: 0 everything written, 1 something to check or not written, 2 error.
 
+### upgrade
+
+```sh
+crossplane-doctor upgrade [DIR|FILE] [--exclude GLOB] [-o json]
+```
+
+Compares each Azure, AWS and GCP managed resource kind in the files with the provider releases in the [identity data](#identity-data). It reads lines, not YAML, so it also sees the resources inside go-templates.
+
+| Answer | JSON `status` | Meaning |
+|---|---|---|
+| Gone | `gone` | that release has no such kind; if another API group has a kind with that name, it is mentioned |
+| API version gone | `version-gone` | the kind exists, but not with this `apiVersion` |
+| A newer version exists | `newer` | nothing breaks because of this alone; the newer version can have other fields |
+
+What it does not do:
+
+- **Fields.** A renamed or removed field, another default or other behaviour is not reported. Read the release notes and render your Compositions against the new release.
+- **Other releases.** It knows one release per provider, the ones it prints on the first line.
+- **Templated kinds.** An `apiVersion` or `kind` that is itself a template expression is counted, not checked.
+
+Exit codes: 0 nothing is gone, 1 a kind or API version is gone, 2 error.
+
+### known
+
+```sh
+crossplane-doctor known [TEXT|-]
+```
+
+Looks up an error message in [`known/failures.json`](known/failures.json): failures met on real clusters, with the cause, the fix and what that is based on, including what was not tested. `scan -v` names the entry when the `Ready` or `Synced` message of a stuck resource matches one. Without text it lists all entries.
+
+Exit codes: 0 found, 1 no match, 2 error.
+
+### mcp
+
+```sh
+crossplane-doctor mcp [--dir DIR] [--context NAME]
+```
+
+An [MCP](https://modelcontextprotocol.io) server on stdin and stdout. The AI client starts it.
+
+| Tool | Runs | Needs |
+|---|---|---|
+| `check_compositions` | `lint`, with `render` also `lint --render` | files; Docker and the crossplane CLI for `render` |
+| `rebuild_test` | `amnesia` | files, Docker, the crossplane CLI |
+| `find_stuck_resources` | `scan -v` | a kubeconfig that may list managed resources |
+| `explain_stuck_resource` | `fix -v`, always as a dry run | a kubeconfig that may read the resource |
+| `import_terraform_state` | `import` | a state file under `--dir` |
+| `check_provider_upgrade` | `upgrade` | files |
+| `find_known_failure` | `known` | nothing |
+
+For clients with a JSON configuration, such as Claude Desktop and Cursor:
+
+```json
+{
+  "mcpServers": {
+    "crossplane-doctor": {
+      "command": "crossplane-doctor",
+      "args": ["mcp", "--dir", "/path/to/your/compositions"]
+    }
+  }
+}
+```
+
+A desktop app often has a shorter `PATH` than your shell. If it can't find the program, or `rebuild_test` can't find `crossplane` or `docker`, use the full path as `command` and add an `env` entry with your `PATH`.
+
+What the assistant can do and see:
+
+- **It changes nothing.** No tool passes `--apply`, `--fix` or a flag that writes a file, and a value from the assistant can't become a flag. An assistant that also has a terminal can still run the printed commands there, if you let it.
+- **Files:** only under `--dir`, links included. The default is the directory the client starts it in.
+- **Cluster:** what your kubeconfig user may read, in the context you choose. The assistant can't pick another one.
+- **Your AI provider gets the answers.** They can hold resource names, cloud IDs with a subscription or account number, and error messages. Generated passwords and values that a Terraform state marks as sensitive are left out.
+- **Docker:** `rebuild_test` and `render` start the function images your files name, like `crossplane render` does. Use them on files you trust.
+
+One answer is at most 60 KB; a longer one is cut and says so. `rebuild_test` can take minutes on a large repository. It reports progress, and a client can cancel it.
+
 ### hashid nacl-rule
 
 ```sh
