@@ -71,6 +71,12 @@ func main() {
 		code = cmdImport(args)
 	case "explain":
 		code = cmdExplain(args)
+	case "upgrade":
+		code = cmdUpgrade(args)
+	case "known":
+		code = cmdKnown(args)
+	case "mcp":
+		code = cmdMCP(args)
 	case "hashid":
 		code = cmdHashid(args)
 	case "version", "--version":
@@ -584,6 +590,9 @@ func cmdScan(args []string) int {
 				fmt.Println(sty.bold(target))
 				for _, p := range probs {
 					fmt.Println(wrap(p.Detail, fmt.Sprintf("  %-15s ", p.Code), strings.Repeat(" ", 18), termWidth()))
+				}
+				for _, f := range knownFor(u) {
+					fmt.Println(wrap(f.Title+": "+f.url(), "  known failure   ", strings.Repeat(" ", 18), termWidth()))
 				}
 			} else {
 				fmt.Println(sty.bold(target) + "  " + strings.Join(codes, " · "))

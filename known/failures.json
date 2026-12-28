@@ -1,0 +1,212 @@
+[
+  {
+    "slug": "external-create-failed",
+    "title": "A resource is stuck with external-create-failed and will not even delete",
+    "match": [
+      "external-create-failed",
+      "already exists - (needs to be imported|to be managed)",
+      "needs to be imported into the State"
+    ],
+    "message": "a resource with the ID \"...\" already exists - to be managed via Terraform this resource needs to be imported into the State",
+    "cause": "The create worked in the cloud, but its external-name was never recorded. The next reconcile does not find the resource, creates it again, and the cloud answers that it exists. Crossplane then locks the resource so it cannot make duplicates, and the lock also stops deletes.",
+    "fix": "Find the real name or ID in the cloud. Set it as crossplane.io/external-name and remove the external-create-failed and external-create-pending annotations. `crossplane-doctor fix <kind>/<name>` prints the exact commands. If nothing happens after that, restart the provider pod: it can keep the old state in memory.",
+    "avoid": "Pin crossplane.io/external-name in the Composition for every kind whose name you choose yourself. `crossplane-doctor lint` finds the ones that are not pinned.",
+    "seen": "Several times on AKS with provider-azure v2.5.6. The recovery was tested with a user assigned identity; it did not work for LinuxFunctionApp, which has its own entry."
+  },
+  {
+    "slug": "cannot-determine-creation-result",
+    "title": "cannot determine creation result - remove the external-create-pending annotation",
+    "match": [
+      "cannot determine creation result",
+      "external-create-pending"
+    ],
+    "message": "cannot determine creation result - remove the crossplane.io/external-create-pending annotation if it is safe to proceed",
+    "cause": "The provider wrote down that it started a create and never wrote down the result, for example because its pod stopped in between. Crossplane cannot know whether the cloud resource exists, so it does nothing until a person decides.",
+    "fix": "Look in the cloud first. If the resource exists, set its real name or ID as crossplane.io/external-name and then remove the external-create-pending annotation. If it does not exist, only remove the annotation. Removing it without looking can create a second resource.",
+    "avoid": "Pin the external-name for kinds whose name you choose. The provider then finds the resource by itself.",
+    "seen": "The message comes from crossplane-runtime. The steps are the ones `crossplane-doctor fix` prints."
+  },
+  {
+    "slug": "parsing-as-a-function-app-id",
+    "title": "parsing \"my-app\" as a Function App ID: a bare name where Azure needs the full ID",
+    "match": [
+      "parsing \"[^\"]*\" as an? .* ID",
+      "ID was missing the"
+    ],
+    "message": "parsing \"my-app\" as a Function App ID",
+    "cause": "For a few kinds the provider uses the full Azure resource ID as external-name. LinuxFunctionApp, LinuxWebAppSlot and UserAssignedIdentity are three of them. A bare name in crossplane.io/external-name cannot be read as an ID, so every observe fails. A Composition that pins the bare name puts it back after each manual fix.",
+    "fix": "Set crossplane.io/external-name to the full ID: `/subscriptions/<sub>/resourceGroups/<group>/providers/Microsoft.Web/sites/<name>`. Correct the Composition too, or it will overwrite your fix.",
+    "avoid": "Check the kind before you pin it: `crossplane-doctor explain LinuxFunctionApp`. LinuxWebApp takes the bare name, so the neighbouring kind is no guide.",
+    "seen": "On AKS with a LinuxFunctionApp, provider-azure v2.5.6. Which kinds need the full ID was read from the provider source up to v3.0.0."
+  },
+  {
+    "slug": "azure-id-lower-case-resourcegroups",
+    "title": "The provider rejects an Azure ID that you copied from the az CLI",
+    "match": [
+      "(?-i:/resourcegroups/|/serverfarms/)"
+    ],
+    "message": "/subscriptions/.../resourcegroups/... in the external-name, with a parse error in the Synced condition",
+    "cause": "The az CLI returns parts of some IDs in lower case: resourcegroups and serverfarms. The provider's ID parser wants resourceGroups and serverFarms.",
+    "fix": "Correct the spelling in crossplane.io/external-name. `crossplane-doctor fix --external-name <ID>` corrects resourceGroups for you. Restart the provider pod if the resource stays quiet afterwards.",
+    "avoid": "Do not paste an ID from az into a manifest without checking the capitals.",
+    "seen": "On AKS with a user assigned identity, provider-azure v2.5.6. With the right capitals and a restart it was Ready in 40 seconds."
+  },
+  {
+    "slug": "key-vault-secret-external-name",
+    "title": "A Key Vault Secret is created again, or its ID cannot be parsed",
+    "match": [
+      "7 segments",
+      "vault\\.azure\\.net/secrets/",
+      "key ?vault secret.*(already exists|parse)"
+    ],
+    "message": "A parse error on the secret ID that mentions 7 segments, or: already exists",
+    "cause": "The external-name of a Key Vault Secret is <name>/<version>. The full URL does not parse. With only the name the provider does not find the secret, creates it again and gets stuck on 'already exists'.",
+    "fix": "Take the newest version from `az keyvault secret list-versions` and set crossplane.io/external-name to <name>/<version>. Restart the provider pod if it does not pick this up.",
+    "avoid": "You cannot pin this one in advance, because the version is not known before the create.",
+    "seen": "On AKS, provider-azure v2.5.6. After the change the provider wrote a new version and the resource was Ready."
+  },
+  {
+    "slug": "observe-failed-external-resource-does-not-exist",
+    "title": "observe failed: external resource does not exist",
+    "match": [
+      "external resource does not exist"
+    ],
+    "message": "observe failed: external resource does not exist",
+    "cause": "managementPolicies is [Observe], and the cloud has nothing under this external-name. An observe-only resource never creates anything, so it waits.",
+    "fix": "Check the external-name and the fields that say where the resource lives: resource group, region, parent. If they are right, the resource really does not exist.",
+    "avoid": "For an import, get the external-name from the Terraform state with `crossplane-doctor import` instead of typing it.",
+    "seen": "On AKS with an observe-only Key Vault Secret, provider-azure v2.5.6."
+  },
+  {
+    "slug": "azure-name-already-taken",
+    "title": "StorageAccountAlreadyTaken, BucketAlreadyExists: unlocking does not help",
+    "match": [
+      "StorageAccountAlreadyTaken",
+      "BucketAlreadyExists",
+      "already taken"
+    ],
+    "message": "StorageAccountAlreadyTaken: The storage account named ... is already taken.",
+    "cause": "Storage account and S3 bucket names are shared by all customers of the cloud. This error usually means that somebody else has the name. It looks like the 'created but not recorded' case, but it is not.",
+    "fix": "Check whether the resource is yours. If it is, set its external-name. If it is not, choose another name. Removing the create lock only makes the same error come back.",
+    "avoid": "Put something of your own in global names, for example a short hash of the subscription ID.",
+    "seen": "The storage account case was tested on AKS with provider-azure v2.5.6: after the unlock the retry failed again within 40 seconds. The bucket case was not tested."
+  },
+  {
+    "slug": "linux-function-app-never-ready",
+    "title": "A LinuxFunctionApp exists in Azure but never becomes Ready",
+    "match": [
+      "LinuxFunctionApp",
+      "linux_function_app",
+      "publishing.?credentials"
+    ],
+    "message": "A LinuxFunctionApp with Ready=False, reason Creating, an empty status.atProvider and no external-name",
+    "cause": "Azure creates the app and the provider records that the create succeeded, but the external-name is never written. The cause inside the provider is not known.",
+    "fix": "No fix is confirmed. Setting the full ID, removing the locks and restarting the provider did not make it Ready. To get rid of the resource: delete the app in Azure, check that it is gone, and only then remove the finalizer.",
+    "avoid": "Test this kind with your own provider version before you build on it.",
+    "seen": "Twice on AKS with provider-azure v2.5.6. Not tested on v3."
+  },
+  {
+    "slug": "resource-group-still-contains-resources",
+    "title": "Resource Group still contains Resources: the group will not delete",
+    "match": [
+      "still contains Resources",
+      "Smart Detection"
+    ],
+    "message": "Resource Group still contains Resources",
+    "cause": "Azure adds resources of its own. With Application Insights it makes an action group called 'Application Insights Smart Detection' in the same resource group. Crossplane does not manage it, so it never deletes it, and the provider refuses to delete a group that is not empty.",
+    "fix": "List what is left with `az resource list -g <group> -o table`. For this case: `az monitor action-group delete -g <group> -n \"Application Insights Smart Detection\"`.",
+    "avoid": "Add a MonitorActionGroup with exactly that name to the Composition that makes the Application Insights component. Crossplane then owns it and deletes it.",
+    "seen": "On AKS with web app and function app Compositions. AKS with Container Insights leaves a resource behind in the same way."
+  },
+  {
+    "slug": "server-farm-cannot-be-deleted",
+    "title": "Server farm cannot be deleted because it has web app(s) assigned",
+    "match": [
+      "server farm .*cannot be deleted",
+      "has web app\\(s\\) assigned"
+    ],
+    "message": "Server farm '...' cannot be deleted because it has web app(s) '...' assigned to it.",
+    "cause": "The service plan is not the problem. An app on it is still there, often because that app is stuck itself and Crossplane no longer deletes it.",
+    "fix": "Find the app named in the message and solve that one first; look for external-create-failed on it. The plan deletes by itself afterwards.",
+    "avoid": "Look for the resource at the bottom of the chain before you touch finalizers on the one that complains.",
+    "seen": "On AKS: two stuck function apps kept their service plans from being deleted."
+  },
+  {
+    "slug": "missing-subscription-registration",
+    "title": "MissingSubscriptionRegistration: the subscription is not registered to use a namespace",
+    "match": [
+      "MissingSubscriptionRegistration",
+      "not registered to use namespace"
+    ],
+    "message": "MissingSubscriptionRegistration: The subscription is not registered to use namespace 'Microsoft.App'",
+    "cause": "Azure services have to be switched on once per subscription. A new subscription has most of them off. Your manifest is fine.",
+    "fix": "`az provider register --namespace Microsoft.App`, with the namespace from the message. It takes a few minutes, then the resource goes on by itself.",
+    "avoid": "Register the namespaces you need when you set up the subscription.",
+    "seen": "On new Azure subscriptions."
+  },
+  {
+    "slug": "provider-unknown-long-flag",
+    "title": "provider: error: unknown long flag '--poll-interval'",
+    "match": [
+      "unknown long flag",
+      "--poll-interval"
+    ],
+    "message": "provider: error: unknown long flag '--poll-interval', try --help",
+    "cause": "A DeploymentRuntimeConfig gives the provider a flag it does not have. The provider stops at startup, every time. Argo CD can show the application as Degraded while none of its resources is.",
+    "fix": "Use --poll, for example --poll=1m.",
+    "avoid": "After a change to a DeploymentRuntimeConfig, check that the provider pod is Running: `kubectl get pods -n crossplane-system`.",
+    "seen": "On AKS. With the right flag the provider was healthy within 20 seconds."
+  },
+  {
+    "slug": "virtual-machine-id-selector-windows",
+    "title": "virtualMachineIdSelector never finds a Windows VM",
+    "match": [
+      "virtualMachineIdSelector",
+      "virtualMachineIdRef"
+    ],
+    "message": "A VirtualMachineExtension with virtualMachineIdSelector that is never created, next to a WindowsVirtualMachine that is Ready",
+    "cause": "In provider-azure this selector only looks at LinuxVirtualMachine resources. A WindowsVirtualMachine never matches.",
+    "fix": "Set virtualMachineId to the full ID of the VM, from the VM's status, instead of the selector.",
+    "avoid": "In a Composition, add the extension only once the VM reports its ID, and keep it once it exists.",
+    "seen": "On AKS with provider-azure v2.5.6. With the ID filled in, the extension was Ready within about a minute. Not tested on v3."
+  },
+  {
+    "slug": "mysql-password-after-cluster-rebuild",
+    "title": "Access denied for a MySQL server after a cluster rebuild, while everything is Ready",
+    "match": [
+      "access denied for user",
+      "administratorPasswordSecretRef",
+      "randAlphaNum"
+    ],
+    "message": "Access denied for user '...', while the FlexibleServer is Ready and Synced",
+    "cause": "The Composition generates the password and keeps it in a Secret in the cluster. A new cluster has no Secret, so it generates another password. The provider finds the existing MySQL server but does not set the new password on it, and still reports Ready.",
+    "fix": "Reset the admin password on the server and put the same value in the Secret, for example with `az mysql flexible-server update --admin-password`.",
+    "avoid": "Keep generated passwords outside the cluster, in a Key Vault, and read them back before you generate a new one. `crossplane-doctor amnesia` shows which passwords change after a rebuild.",
+    "seen": "Measured on Azure by destroying and rebuilding a cluster, provider-azure v2.5.6. With the password in a Key Vault, the login worked after the next rebuild. The reset command was not part of that test."
+  },
+  {
+    "slug": "key-vault-secret-overwritten-empty",
+    "title": "A Key Vault Secret is empty after Crossplane takes it over",
+    "match": [
+      "valueSecretRef",
+      "empty (value|secret|version)"
+    ],
+    "message": "An existing Key Vault secret gets a new, empty version. There is no error message.",
+    "cause": "The Secret resource points with valueSecretRef to a Kubernetes Secret that does not exist yet. In the test the provider did not wait for it and wrote an empty value over the real one.",
+    "fix": "The old value is still in Key Vault as an earlier version: `az keyvault secret list-versions`, then `az keyvault secret show --version`. Set that value again.",
+    "avoid": "Add the Key Vault Secret to the Composition only once the Kubernetes Secret exists. To read an existing value, use managementPolicies [Observe].",
+    "seen": "Measured on Azure in a rebuild test, provider-azure v2.5.6. Not tested on v3."
+  },
+  {
+    "slug": "argocd-not-permitted-in-project",
+    "title": "resource is not permitted in project: Argo CD refuses a composite resource",
+    "match": [
+      "is not permitted in project"
+    ],
+    "message": "resource platform.example.org:Database is not permitted in project teams",
+    "cause": "The AppProject does not allow this kind. Composite resources with scope Cluster have no namespace, so namespaceResourceWhitelist does nothing for them. An empty clusterResourceWhitelist refuses them all.",
+    "fix": "Check the scope in the XRD. For cluster-scoped kinds, add the group and kind to clusterResourceWhitelist. If the message is about the repository, add its URL to sourceRepos.",
+    "avoid": "Use namespaced composite resources, the default in Crossplane v2, when teams share a cluster. A namespace is then a real boundary for quota and for Argo CD.",
+    "seen": "On AKS with a shared AppProject for several teams."
+  }
+]

@@ -87,6 +87,9 @@ xdoc scan
 | Find what is stuck | `crossplane-doctor scan` |
 | Know what comes back if the cluster is lost | `crossplane-doctor amnesia` |
 | Bring Terraform resources into Crossplane, read-only | `terraform show -json \| crossplane-doctor import - > observe.yaml` |
+| See which kinds change in a newer provider release | `crossplane-doctor upgrade` |
+| Look up an error message | `crossplane-doctor known '<message>'` |
+| Let an AI assistant ask these questions | `claude mcp add crossplane-doctor -- crossplane-doctor mcp` |
 | Know if a kind can be pinned | `crossplane-doctor explain <Kind>` |
 | Preview the unsticking of one resource | `crossplane-doctor fix <kind>/<name>` |
 | Unstick it | `crossplane-doctor fix <kind>/<name> --apply` |
@@ -171,6 +174,23 @@ kubectl apply -f observe.yaml
 ```
 
 Every resource gets the external-name and the fields its provider needs to find it, and `managementPolicies: [Observe]`: Crossplane reads the resource and never changes or deletes it. Works for Azure, AWS and GCP, offline, and no secret from the state is written. See [import](REFERENCE.md#import).
+
+### 8. Before a provider upgrade: which kinds change?
+
+```sh
+crossplane-doctor upgrade compositions/
+```
+
+It lists the kinds and API versions in your files that are gone in the provider releases of the [identity data](REFERENCE.md#identity-data), and the kinds that have a newer version there. It doesn't compare fields. See [upgrade](REFERENCE.md#upgrade).
+
+### 9. Ask your AI assistant
+
+```sh
+cd my-platform-repo
+claude mcp add crossplane-doctor -- crossplane-doctor mcp
+```
+
+Then ask "what is stuck in my cluster, and why?" or "which resources would I lose if this cluster is gone?". `mcp` is an MCP server that runs on your machine. It gives the assistant the checks above and no way to change anything: it prints the steps, you run them. What it reads goes to your AI provider, so look at [what the assistant can see](REFERENCE.md#mcp) first.
 
 ### Without admin rights
 
