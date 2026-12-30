@@ -106,6 +106,8 @@ In the order you need them. Short names (`xdoc`) are in [A shorter name](#a-shor
 
 ### 1. Before you deploy: check your Compositions
 
+![crossplane-doctor lint finds problems in a composition and shows the fix as a diff](docs/img/xdoc-lint.gif)
+
 ```sh
 crossplane-doctor lint                  # files in the current directory
 crossplane-doctor lint --render         # also the templated ones (needs the crossplane CLI and Docker)
@@ -158,6 +160,8 @@ Run step 1 on the Composition that built the resource, and merge the change. The
 
 ### 6. Before you need it: what comes back if the cluster is gone?
 
+![crossplane-doctor amnesia reports how many cloud resources come back after a cluster rebuild](docs/img/xdoc-amnesia.gif)
+
 ```sh
 crossplane-doctor amnesia                            # with the examples in the repo
 crossplane-doctor amnesia . --claims ../state-alpha  # with the claims you really run
@@ -166,6 +170,8 @@ crossplane-doctor amnesia . --claims ../state-alpha  # with the claims you reall
 It predicts, from the files alone, which cloud resources a rebuilt cluster finds again, which it creates a second time, and which passwords it makes up again, also for resources that appear only after the cloud reports a value. Needs the crossplane CLI and Docker. See [amnesia](REFERENCE.md#amnesia).
 
 ### 7. You have Terraform: bring its resources into Crossplane
+
+![crossplane-doctor import turns Terraform state into observe-only Crossplane manifests](docs/img/xdoc-import.gif)
 
 ```sh
 terraform show -json | crossplane-doctor import - > observe.yaml
