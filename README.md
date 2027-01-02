@@ -1,26 +1,31 @@
 # crossplane-doctor
 
-Finds Crossplane managed resources that are stuck, tells you why, and walks you through getting them unstuck. It also checks your Compositions for the external-name mistakes that get resources stuck in the first place.
+[![ci](https://github.com/efekaya-devops/crossplane-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/efekaya-devops/crossplane-doctor/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/efekaya-devops/crossplane-doctor)](https://github.com/efekaya-devops/crossplane-doctor/releases)
+[![license](https://img.shields.io/github/license/efekaya-devops/crossplane-doctor)](LICENSE)
 
-## The problem, in plain words
+Your Crossplane resource won't update and won't delete, and its annotations say `external-create-failed` or `external-create-pending`? This kubectl plugin finds every resource that is stuck like that, tells you why, and gives you the command to run next.
 
-Think of a cloakroom. You hand in your coat, and there are two ways to get a ticket:
+```sh
+kubectl krew install crossplane-doctor
+kubectl crossplane-doctor scan
+```
 
-- **Pinned.** You write your own name on the ticket before you hand in the coat. Whatever happens next, the cloakroom knows which coat is yours.
-- **Not pinned.** You wait for the attendant to hand you a numbered ticket. Usually that works. But if you walk off before you get the ticket, you can't prove which coat is yours.
+```text
+subnets.ec2.aws.upbound.io/sub-failed  create-failed · not-ready · not-synced
+  → needs the cloud ID: find it, then run  crossplane-doctor fix subnets.ec2.aws.upbound.io/sub-failed --external-name '<the ID>' --apply
 
-Crossplane has the same problem with cloud resources. Every resource it manages, a subnet or a storage account for example, has a name in the annotation `crossplane.io/external-name`. When your Composition writes that name up front, the resource is **pinned**: Crossplane knows from the start which cloud object it is managing. When it doesn't, the field starts empty, and Crossplane only fills it in after the cloud reports back "created, here is your resource".
+accounts.storage.azure.upbound.io/acc2  create-failed · not-ready · not-synced
+  → crossplane-doctor fix accounts.storage.azure.upbound.io/acc2 --apply   (leave out --apply to preview)
+```
 
-That usually works. But if the cloud is slow, or the provider restarts, and the answer gets lost:
+`scan` only reads. Nothing changes in your cluster or files until you add `--apply`.
 
-1. Crossplane still has no name, so it thinks the resource doesn't exist.
-2. It tries to create it again, and the cloud says "already exists".
-3. Crossplane locks the resource so it doesn't make duplicates (`external-create-failed`).
-4. Now the resource is stuck. It won't update, and it won't even delete, until someone fixes it by hand.
+It also checks your Compositions, so new resources don't get stuck this way:
 
-That is the whole story. crossplane-doctor finds these resources, tells you which of those steps happened, and prints the steps to get them unstuck. Its `lint` command checks your Compositions so the names are pinned in the first place.
+![crossplane-doctor lint finds problems in a composition and shows the fix as a diff](docs/img/xdoc-lint.gif)
 
-One catch: you can only pin a name you get to choose. Some kinds, an AWS subnet for example, get their ID from the cloud, like a ticket number the attendant hands out. Those can't be pinned. When the answer gets lost for one of them, the only way out is to look up the real ID in the cloud and put it back. `lint` knows which kinds you can pin and which you can't.
+More it can do: [predict what comes back after a cluster rebuild](#6-before-you-need-it-what-comes-back-if-the-cluster-is-gone), [bring Terraform resources into Crossplane](#7-you-have-terraform-bring-its-resources-into-crossplane), and [answer these questions through your AI assistant](#9-ask-your-ai-assistant).
 
 ## Install
 
@@ -105,8 +110,6 @@ xdoc scan
 In the order you need them. Short names (`xdoc`) are in [A shorter name](#a-shorter-name).
 
 ### 1. Before you deploy: check your Compositions
-
-![crossplane-doctor lint finds problems in a composition and shows the fix as a diff](docs/img/xdoc-lint.gif)
 
 ```sh
 crossplane-doctor lint                  # files in the current directory
@@ -201,6 +204,30 @@ Then ask "what is stuck in my cluster, and why?" or "which resources would I los
 ### Without admin rights
 
 `scan -n <namespace>` reads one namespace. Give the plan file from step 4 to someone who can patch. See [Permissions](REFERENCE.md#permissions).
+
+## Why resources get stuck
+
+Think of a cloakroom. You hand in your coat, and there are two ways to get a ticket:
+
+- **Pinned.** You write your own name on the ticket before you hand in the coat. Whatever happens next, the cloakroom knows which coat is yours.
+- **Not pinned.** You wait for the attendant to hand you a numbered ticket. Usually that works. But if you walk off before you get the ticket, you can't prove which coat is yours.
+
+Crossplane has the same problem with cloud resources. Every resource it manages, a subnet or a storage account for example, has a name in the annotation `crossplane.io/external-name`. When your Composition writes that name up front, the resource is **pinned**: Crossplane knows from the start which cloud object it is managing. When it doesn't, the field starts empty, and Crossplane only fills it in after the cloud reports back "created, here is your resource".
+
+That usually works. But if the cloud is slow, or the provider restarts, and the answer gets lost:
+
+1. Crossplane still has no name, so it thinks the resource doesn't exist.
+2. It tries to create it again, and the cloud says "already exists".
+3. Crossplane locks the resource so it doesn't make duplicates (`external-create-failed`).
+4. Now the resource is stuck. It won't update, and it won't even delete, until someone fixes it by hand.
+
+That is the whole story. crossplane-doctor finds these resources, tells you which of those steps happened, and prints the steps to get them unstuck. Its `lint` command checks your Compositions so the names are pinned in the first place.
+
+One catch: you can only pin a name you get to choose. Some kinds, an AWS subnet for example, get their ID from the cloud, like a ticket number the attendant hands out. Those can't be pinned. When the answer gets lost for one of them, the only way out is to look up the real ID in the cloud and put it back. `lint` knows which kinds you can pin and which you can't.
+
+## Questions and problems
+
+Something wrong, or a stuck resource it doesn't explain? [Open an issue](https://github.com/efekaya-devops/crossplane-doctor/issues/new/choose). To change something yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## More
 
